@@ -90,6 +90,23 @@
     .nav { display:none; }
     header { padding:16px 20px; }
   }
+  /* beta sign-up */
+  .ov { position:fixed; inset:0; background:rgba(17,17,17,.28); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); display:none; align-items:center; justify-content:center; z-index:50; padding:20px; }
+  .ov.on { display:flex; }
+  .sheet { background:var(--bg); border-radius:24px; width:100%; max-width:440px; padding:36px 32px 28px; box-shadow:0 40px 80px -30px rgba(0,0,0,.35); position:relative; }
+  .sheet h3 { font-size:30px; font-weight:600; letter-spacing:-0.03em; line-height:1.08; margin:0; }
+  .sheet p.s { color:var(--muted); font-size:15px; line-height:1.45; margin:10px 0 24px; }
+  .sheet input[type=email] { width:100%; font:inherit; font-size:16px; padding:14px 18px; border-radius:999px; border:0; background:#fff; box-shadow:0 0 0 1px var(--line) inset; outline:none; }
+  .sheet input[type=email]:focus { box-shadow:0 0 0 1.5px var(--ink) inset; }
+  .seg { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:12px 0 20px; }
+  .seg label { cursor:pointer; text-align:center; padding:13px 10px; border-radius:999px; background:#fff; box-shadow:0 0 0 1px var(--line) inset; font-size:14.5px; font-weight:500; }
+  .seg input { display:none; }
+  .seg input:checked + span { font-weight:600; }
+  .seg label:has(input:checked) { background:var(--ink); color:#fff; box-shadow:none; }
+  .sheet button.pill { width:100%; justify-content:center; border:0; cursor:pointer; font:inherit; font-size:15px; font-weight:600; padding:14px; }
+  .sheet .fine { font-size:12.5px; color:var(--muted); margin-top:14px; text-align:center; line-height:1.4; }
+  .sheet .x { position:absolute; top:16px; right:18px; background:none; border:0; font-size:22px; color:var(--muted); cursor:pointer; }
+  .sheet .err { color:#c0392b; font-size:13px; margin-top:10px; text-align:center; display:none; }
 </style>
 </head>
 <body>
@@ -97,7 +114,7 @@
 <header>
   <nav class="nav"><a href="#how">How it works</a><a href="#privacy">Privacy</a></nav>
   <a class="brand" href="#"><img src="assets/logo-glass.png" alt="ScndHand"></a>
-  <div class="right"><a class="pill" href="#how">Private beta</a></div>
+  <div class="right"><a class="pill" href="#beta" onclick="openBeta(event)">Private beta</a></div>
 </header>
 
 <section class="hero">
@@ -107,7 +124,7 @@
     <a class="pill off" href="#" aria-disabled="true">Download for Windows</a>
     <a class="pill light off" href="#" aria-disabled="true">Download for Mac</a>
   </div>
-  <p class="soon">Coming soon, beta testers first.</p>
+  <p class="soon">Coming soon, beta testers first. <a href="#beta" onclick="openBeta(event)" style="color:var(--ink);text-decoration:underline">Join the private beta</a></p>
 </section>
 
 <div class="app">
@@ -165,6 +182,47 @@
   <div><h4>For you and your team</h4><p>Personal notes for yourself, shared to-dos for the team, and a digest for whoever leads.</p></div>
 </section>
 
+<div class="ov" id="beta" onclick="if(event.target===this)closeBeta()">
+  <form class="sheet" id="beta-form" onsubmit="sendBeta(event)">
+    <button type="button" class="x" onclick="closeBeta()" aria-label="Close">×</button>
+    <div id="beta-ask">
+      <h3>Join the private beta</h3>
+      <p class="s">Free while in beta. We'll email you when your download is ready.</p>
+      <input type="hidden" name="_subject" value="New ScndHand beta sign-up">
+      <input type="email" name="email" required placeholder="you@email.com" autocomplete="email">
+      <div class="seg">
+        <label><input type="radio" name="use" value="Alone" required><span>Working alone</span></label>
+        <label><input type="radio" name="use" value="Team"><span>With a team</span></label>
+      </div>
+      <button class="pill" type="submit" id="beta-go">Request access</button>
+      <p class="err" id="beta-err">Something went wrong. Please try again.</p>
+      <p class="fine">We only use your email to send your invite. No spam.</p>
+    </div>
+    <div id="beta-done" style="display:none;text-align:center;padding:20px 0 8px">
+      <h3>You're on the list.</h3>
+      <p class="s" style="margin-bottom:0">We'll be in touch soon.</p>
+    </div>
+  </form>
+</div>
+<script>
+const BETA_ENDPOINT = "https://formspree.io/f/xnpvonkp";
+function openBeta(e) { if (e) e.preventDefault(); document.getElementById("beta").classList.add("on"); setTimeout(() => document.querySelector("#beta input[type=email]").focus(), 50); }
+function closeBeta() { document.getElementById("beta").classList.remove("on"); }
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeBeta(); });
+if (location.hash === "#beta") openBeta();
+async function sendBeta(e) {
+  e.preventDefault();
+  const f = e.target, go = document.getElementById("beta-go"), err = document.getElementById("beta-err");
+  err.style.display = "none"; go.disabled = true; go.textContent = "Sending…";
+  try {
+    if (!BETA_ENDPOINT) throw new Error("no endpoint");
+    const r = await fetch(BETA_ENDPOINT, { method: "POST", headers: { "Accept": "application/json" }, body: new FormData(f) });
+    if (!r.ok) throw new Error(r.status);
+    document.getElementById("beta-ask").style.display = "none";
+    document.getElementById("beta-done").style.display = "";
+  } catch (x) { err.style.display = ""; go.disabled = false; go.textContent = "Request access"; }
+}
+</script>
 <footer><span>© 2026 ScndHand</span><span>Always ask before you record a call.</span></footer>
 
 <script>
