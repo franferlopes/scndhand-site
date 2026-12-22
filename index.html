@@ -107,6 +107,9 @@
   .sheet .fine { font-size:12.5px; color:var(--muted); margin-top:14px; text-align:center; line-height:1.4; }
   .sheet .x { position:absolute; top:16px; right:18px; background:none; border:0; font-size:22px; color:var(--muted); cursor:pointer; }
   .sheet .err { color:#c0392b; font-size:13px; margin-top:10px; text-align:center; display:none; }
+  .langs { display:flex; gap:2px; }
+  .langs button { background:none; border:0; font:inherit; font-size:13px; font-weight:500; color:var(--faint); cursor:pointer; padding:4px 5px; }
+  .langs button.on, .langs button:hover { color:var(--ink); }
 </style>
 </head>
 <body>
@@ -114,7 +117,7 @@
 <header>
   <nav class="nav"><a href="#how">How it works</a><a href="#privacy">Privacy</a></nav>
   <a class="brand" href="#"><img src="assets/logo-glass.png" alt="ScndHand"></a>
-  <div class="right"><a class="pill" href="#beta" onclick="openBeta(event)">Private beta</a></div>
+  <div class="right"><span class="langs"><button data-l="en" onclick="setLang('en')">EN</button><button data-l="es" onclick="setLang('es')">ES</button><button data-l="pt" onclick="setLang('pt')">PT</button></span><a class="pill" href="#beta" onclick="openBeta(event)">Private beta</a></div>
 </header>
 
 <section class="hero">
@@ -188,6 +191,7 @@
     <div id="beta-ask">
       <h3>Join the private beta</h3>
       <p class="s">Free while in beta. We'll email you when your download is ready.</p>
+      <input type="hidden" name="lang" id="beta-lang" value="en">
       <input type="hidden" name="_subject" value="New ScndHand beta sign-up">
       <input type="email" name="email" required placeholder="you@email.com" autocomplete="email">
       <div class="seg">
@@ -213,14 +217,14 @@ if (location.hash === "#beta") openBeta();
 async function sendBeta(e) {
   e.preventDefault();
   const f = e.target, go = document.getElementById("beta-go"), err = document.getElementById("beta-err");
-  err.style.display = "none"; go.disabled = true; go.textContent = "Sending…";
+  err.style.display = "none"; go.disabled = true; go.textContent = t("Sending…");
   try {
     if (!BETA_ENDPOINT) throw new Error("no endpoint");
     const r = await fetch(BETA_ENDPOINT, { method: "POST", headers: { "Accept": "application/json" }, body: new FormData(f) });
     if (!r.ok) throw new Error(r.status);
     document.getElementById("beta-ask").style.display = "none";
     document.getElementById("beta-done").style.display = "";
-  } catch (x) { err.style.display = ""; go.disabled = false; go.textContent = "Request access"; }
+  } catch (x) { err.style.display = ""; go.disabled = false; go.textContent = t("Request access"); }
 }
 </script>
 <footer><span>© 2026 ScndHand</span><span>Always ask before you record a call.</span></footer>
@@ -229,6 +233,100 @@ async function sendBeta(e) {
   // cycle the highlighted call app, like a quiet ticker
   const s=[...document.querySelectorAll('.names span')]; let i=0;
   setInterval(()=>{ s[i].classList.remove('on'); i=(i+1)%s.length; s[i].classList.add('on'); },1600);
+</script>
+<script>
+// Language: saved choice, else the browser's language, else English.
+const I18N = {
+ es: {
+  "How it works":"Cómo funciona","Privacy":"Privacidad","Private beta":"Beta privada",
+  "Your calls, turned into notes and to-dos":"Tus llamadas, convertidas en notas y tareas",
+  "ScndHand records your calls on your own computer and turns them into a summary, action points and to-dos for each person. No bot in the meeting.":"ScndHand graba tus llamadas en tu propio ordenador y las convierte en un resumen, puntos de acción y tareas para cada persona. Sin bots en la reunión.",
+  "Download for Windows":"Descargar para Windows","Download for Mac":"Descargar para Mac",
+  "Coming soon, beta testers first.":"Muy pronto, primero para quienes prueben la beta.","Join the private beta":"Únete a la beta privada",
+  "Weekly finance call · Thu 10:00":"Llamada semanal de finanzas · jue 10:00","Recording 12:04":"Grabando 12:04",
+  "Transcript":"Transcripción","Summary":"Resumen","To-dos":"Tareas",
+  "Can we close supplier payments by March?":"¿Podemos cerrar los pagos a proveedores en marzo?",
+  "Yes, if the supplier directory is ready first.":"Sí, si antes está listo el directorio de proveedores.",
+  "Then let's review the March plan on Tuesday.":"Entonces revisamos el plan de marzo el martes.",
+  "Supplier payments can close in March once the directory is ready. Plan review moved to Tuesday.":"Los pagos a proveedores pueden cerrarse en marzo cuando el directorio esté listo. La revisión del plan pasa al martes.",
+  "Send the directory draft":"Enviar el borrador del directorio","Luis · Fri":"Luis · vie","Review March plan":"Revisar el plan de marzo","Ana · Tue":"Ana · mar",
+  "Share transcript":"Compartir transcripción","Sent to Notion":"Enviado a Notion",
+  "From call to to-do,":"De la llamada a la tarea,","on your own laptop":"en tu propio portátil",
+  "Recording":"Grabando","Mic + computer sound":"Micro + sonido del ordenador",
+  "Record any call":"Graba cualquier llamada","Meet, Teams, Zoom, WhatsApp or Slack. Nobody else joins the meeting.":"Meet, Teams, Zoom, WhatsApp o Slack. Nadie más entra en la reunión.",
+  "Yes, if the directory is ready first.":"Sí, si antes está listo el directorio.",
+  "Transcribe locally":"Transcribe en local","Runs on your computer, free and private. English, Spanish and Portuguese.":"Funciona en tu ordenador, gratis y en privado. Inglés, español y portugués.",
+  "Luis · Friday":"Luis · viernes","Notes and to-dos":"Notas y tareas","Summary, decisions, action points and ideas, sorted by person.":"Resumen, decisiones, puntos de acción e ideas, ordenados por persona.",
+  "Slack · next":"Slack · pronto","Calendar · next":"Calendario · pronto",
+  "Where you already work":"Donde ya trabajas","Notes land in Notion today, with Slack and your calendar next.":"Las notas llegan hoy a Notion, y pronto a Slack y a tu calendario.",
+  "Works with any call app":"Funciona con cualquier app de llamadas",
+  "No bot in the meeting":"Sin bots en la reunión","ScndHand listens through your own computer. You tell people you are taking notes, and that is it.":"ScndHand escucha a través de tu propio ordenador. Avisas de que estás tomando notas, y listo.",
+  "Audio stays with you":"El audio se queda contigo","Recordings and transcripts stay on your machine. AI notes use your own key, only when you choose.":"Las grabaciones y transcripciones se quedan en tu equipo. Las notas con IA usan tu propia clave, solo cuando tú quieras.",
+  "For you and your team":"Para ti y tu equipo","Personal notes for yourself, shared to-dos for the team, and a digest for whoever leads.":"Notas personales para ti, tareas compartidas para el equipo y un resumen para quien lidera.",
+  "Free while in beta. We'll email you when your download is ready.":"Gratis durante la beta. Te escribiremos cuando tu descarga esté lista.",
+  "Working alone":"Trabajo por mi cuenta","With a team":"Con un equipo","Request access":"Solicitar acceso",
+  "Something went wrong. Please try again.":"Algo ha fallado. Inténtalo de nuevo.","We only use your email to send your invite. No spam.":"Solo usamos tu email para enviarte la invitación. Sin spam.",
+  "You're on the list.":"Ya estás en la lista.","We'll be in touch soon.":"Te escribiremos pronto.",
+  "Always ask before you record a call.":"Pide siempre permiso antes de grabar una llamada.",
+  "Sending…":"Enviando…","you@email.com":"tu@email.com"
+ },
+ pt: {
+  "How it works":"Como funciona","Privacy":"Privacidade","Private beta":"Beta privada",
+  "Your calls, turned into notes and to-dos":"As tuas chamadas, transformadas em notas e tarefas",
+  "ScndHand records your calls on your own computer and turns them into a summary, action points and to-dos for each person. No bot in the meeting.":"O ScndHand grava as tuas chamadas no teu próprio computador e transforma-as num resumo, pontos de ação e tarefas para cada pessoa. Sem bots na reunião.",
+  "Download for Windows":"Descarregar para Windows","Download for Mac":"Descarregar para Mac",
+  "Coming soon, beta testers first.":"Em breve, primeiro para quem testar a beta.","Join the private beta":"Junta-te à beta privada",
+  "Weekly finance call · Thu 10:00":"Chamada semanal de finanças · qui 10:00","Recording 12:04":"A gravar 12:04",
+  "Transcript":"Transcrição","Summary":"Resumo","To-dos":"Tarefas",
+  "Can we close supplier payments by March?":"Conseguimos fechar os pagamentos a fornecedores até março?",
+  "Yes, if the supplier directory is ready first.":"Sim, se o diretório de fornecedores estiver pronto antes.",
+  "Then let's review the March plan on Tuesday.":"Então revemos o plano de março na terça.",
+  "Supplier payments can close in March once the directory is ready. Plan review moved to Tuesday.":"Os pagamentos a fornecedores podem fechar em março quando o diretório estiver pronto. A revisão do plano passa para terça.",
+  "Send the directory draft":"Enviar o rascunho do diretório","Luis · Fri":"Luis · sex","Review March plan":"Rever o plano de março","Ana · Tue":"Ana · ter",
+  "Share transcript":"Partilhar transcrição","Sent to Notion":"Enviado para o Notion",
+  "From call to to-do,":"Da chamada à tarefa,","on your own laptop":"no teu próprio portátil",
+  "Recording":"A gravar","Mic + computer sound":"Micro + som do computador",
+  "Record any call":"Grava qualquer chamada","Meet, Teams, Zoom, WhatsApp or Slack. Nobody else joins the meeting.":"Meet, Teams, Zoom, WhatsApp ou Slack. Ninguém mais entra na reunião.",
+  "Yes, if the directory is ready first.":"Sim, se o diretório estiver pronto antes.",
+  "Transcribe locally":"Transcreve localmente","Runs on your computer, free and private. English, Spanish and Portuguese.":"Funciona no teu computador, grátis e privado. Inglês, espanhol e português.",
+  "Luis · Friday":"Luis · sexta","Notes and to-dos":"Notas e tarefas","Summary, decisions, action points and ideas, sorted by person.":"Resumo, decisões, pontos de ação e ideias, organizados por pessoa.",
+  "Slack · next":"Slack · em breve","Calendar · next":"Calendário · em breve",
+  "Where you already work":"Onde já trabalhas","Notes land in Notion today, with Slack and your calendar next.":"As notas chegam hoje ao Notion e, em breve, ao Slack e ao teu calendário.",
+  "Works with any call app":"Funciona com qualquer app de chamadas",
+  "No bot in the meeting":"Sem bots na reunião","ScndHand listens through your own computer. You tell people you are taking notes, and that is it.":"O ScndHand ouve através do teu próprio computador. Avisas que estás a tomar notas, e pronto.",
+  "Audio stays with you":"O áudio fica contigo","Recordings and transcripts stay on your machine. AI notes use your own key, only when you choose.":"As gravações e transcrições ficam no teu computador. As notas com IA usam a tua própria chave, só quando quiseres.",
+  "For you and your team":"Para ti e a tua equipa","Personal notes for yourself, shared to-dos for the team, and a digest for whoever leads.":"Notas pessoais para ti, tarefas partilhadas para a equipa e um resumo para quem lidera.",
+  "Free while in beta. We'll email you when your download is ready.":"Grátis durante a beta. Enviamos-te um email quando o download estiver pronto.",
+  "Working alone":"Trabalho por conta própria","With a team":"Com uma equipa","Request access":"Pedir acesso",
+  "Something went wrong. Please try again.":"Algo correu mal. Tenta outra vez.","We only use your email to send your invite. No spam.":"Só usamos o teu email para te enviar o convite. Sem spam.",
+  "You're on the list.":"Já estás na lista.","We'll be in touch soon.":"Entraremos em contacto em breve.",
+  "Always ask before you record a call.":"Pede sempre autorização antes de gravar uma chamada.",
+  "Sending…":"A enviar…","you@email.com":"tu@email.com"
+ }
+};
+let LANG = "en";
+const _orig = new Map();
+function t(en) { return (I18N[LANG] || {})[en] || en; }
+function setLang(l) {
+  LANG = I18N[l] ? l : "en";
+  try { localStorage.setItem("scndhand-lang", LANG); } catch (e) {}
+  document.documentElement.lang = LANG;
+  document.title = "ScndHand · " + t("Your calls, turned into notes and to-dos");
+  const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, { acceptNode: n => n.parentElement.closest("script,style") ? 2 : 1 });
+  let n; while ((n = w.nextNode())) {
+    if (!_orig.has(n)) { const k = n.nodeValue.trim(); if (!k) continue; _orig.set(n, k); }
+    const en = _orig.get(n), lead = n.nodeValue.match(/^\s*/)[0], tail = n.nodeValue.match(/\s*$/)[0];
+    n.nodeValue = lead + t(en) + tail;
+  }
+  const em = document.querySelector("#beta input[type=email]"); if (em) em.placeholder = t("you@email.com");
+  const lf = document.getElementById("beta-lang"); if (lf) lf.value = LANG;
+  document.querySelectorAll(".langs button").forEach(b => b.classList.toggle("on", b.dataset.l === LANG));
+}
+(function () {
+  let l = null; try { l = localStorage.getItem("scndhand-lang"); } catch (e) {}
+  if (!l) l = ((navigator.languages || [navigator.language || "en"]).map(x => x.slice(0, 2).toLowerCase()).find(x => x === "es" || x === "pt" || x === "en")) || "en";
+  setLang(l);
+})();
 </script>
 </body>
 </html>
