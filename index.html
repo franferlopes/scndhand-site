@@ -324,7 +324,16 @@ function setLang(l) {
 }
 (function () {
   let l = null; try { l = localStorage.getItem("scndhand-lang"); } catch (e) {}
-  if (!l) l = ((navigator.languages || [navigator.language || "en"]).map(x => x.slice(0, 2).toLowerCase()).find(x => x === "es" || x === "pt" || x === "en")) || "en";
+  if (!l) {
+    const langs = (navigator.languages || [navigator.language || "en"]).map(x => x.slice(0, 2).toLowerCase());
+    l = langs.find(x => x === "es" || x === "pt");
+  }
+  if (!l) {  // browser in another language: guess from the time zone (no location lookup)
+    let tz = ""; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch (e) {}
+    const PT = /^(Europe\/Lisbon|Atlantic\/(Madeira|Azores)|America\/(Sao_Paulo|Bahia|Fortaleza|Recife|Belem|Manaus|Cuiaba|Campo_Grande|Porto_Velho|Boa_Vista|Rio_Branco|Maceio|Araguaina|Santarem|Noronha)|Africa\/(Luanda|Maputo))$/;
+    const ES = /^(Europe\/Madrid|Atlantic\/Canary|Africa\/Ceuta|America\/(Mexico_City|Monterrey|Merida|Cancun|Chihuahua|Tijuana|Hermosillo|Mazatlan|Bogota|Lima|Santiago|Buenos_Aires|Argentina\/.*|Caracas|Montevideo|Asuncion|La_Paz|Guayaquil|Guatemala|El_Salvador|Tegucigalpa|Managua|Costa_Rica|Panama|Havana|Santo_Domingo|Puerto_Rico))$/;
+    l = PT.test(tz) ? "pt" : ES.test(tz) ? "es" : "en";
+  }
   setLang(l);
 })();
 </script>
