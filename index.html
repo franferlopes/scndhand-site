@@ -101,6 +101,8 @@
     .nav { display:none; }
     header { padding:16px 20px; }
   }
+  #privacy { grid-template-columns:repeat(2,1fr); column-gap:48px; }
+  @media (max-width:900px) { #privacy { grid-template-columns:1fr; } }
   @media (max-width:640px) {
     html, body { overflow-x:hidden; }
     header { grid-template-columns:auto 1fr; gap:10px; padding:14px 16px; }
@@ -223,7 +225,8 @@
 
 <section class="p" id="privacy">
   <div><h4>No bot in the meeting</h4><p>ScndHand listens through your own computer. You tell people you are taking notes, and that is it.</p></div>
-  <div><h4>Audio stays with you</h4><p>Recordings and transcripts stay on your machine. AI notes use your own key, only when you choose.</p></div>
+  <div><h4>No account, no password</h4><p>Just your name and email the first time you open it. ScndHand doesn't hold your data: it connects the tools you already use, each with its own sign-in.</p></div>
+  <div><h4>Your data lives where you choose</h4><p>Recordings and transcripts stay in a folder on your laptop, or in Notion, Google Drive or wherever you send them, until you delete them. You can also have ScndHand clear out old recordings automatically.</p></div>
   <div><h4>For you and your team</h4><p>Personal notes for yourself, shared to-dos for the team, and a digest for whoever leads.</p></div>
 </section>
 
@@ -302,6 +305,7 @@ const I18N = {
   "Slack · next":"Slack · pronto","Calendar · next":"Calendario · pronto",
   "Where you already work":"Donde ya trabajas","Notes land in Notion today, with Slack and your calendar next.":"Las notas llegan hoy a Notion, y pronto a Slack y a tu calendario.",
   "Works with any call app":"Funciona con cualquier app de llamadas",
+  "No account, no password":"Sin cuenta ni contraseña","Just your name and email the first time you open it. ScndHand doesn't hold your data: it connects the tools you already use, each with its own sign-in.":"Solo tu nombre y tu email la primera vez que lo abres. ScndHand no guarda tus datos: conecta las herramientas que ya usas, cada una con su propio acceso.","Your data lives where you choose":"Tus datos, donde tú quieras","Recordings and transcripts stay in a folder on your laptop, or in Notion, Google Drive or wherever you send them, until you delete them. You can also have ScndHand clear out old recordings automatically.":"Las grabaciones y transcripciones se quedan en una carpeta de tu portátil, o en Notion, Google Drive o donde las envíes, hasta que las borres. Y si quieres, ScndHand borra solo las grabaciones antiguas.",
   "No bot in the meeting":"Sin bots en la reunión","ScndHand listens through your own computer. You tell people you are taking notes, and that is it.":"ScndHand escucha a través de tu propio ordenador. Avisas de que estás tomando notas, y listo.",
   "Audio stays with you":"El audio se queda contigo","Recordings and transcripts stay on your machine. AI notes use your own key, only when you choose.":"Las grabaciones y transcripciones se quedan en tu equipo. Las notas con IA usan tu propia clave, solo cuando tú quieras.",
   "For you and your team":"Para ti y tu equipo","Personal notes for yourself, shared to-dos for the team, and a digest for whoever leads.":"Notas personales para ti, tareas compartidas para el equipo y un resumen para quien lidera.",
@@ -335,6 +339,7 @@ const I18N = {
   "Slack · next":"Slack · em breve","Calendar · next":"Calendário · em breve",
   "Where you already work":"Onde já trabalhas","Notes land in Notion today, with Slack and your calendar next.":"As notas chegam hoje ao Notion e, em breve, ao Slack e ao teu calendário.",
   "Works with any call app":"Funciona com qualquer app de chamadas",
+  "No account, no password":"Sem conta nem palavra-passe","Just your name and email the first time you open it. ScndHand doesn't hold your data: it connects the tools you already use, each with its own sign-in.":"Só o teu nome e email da primeira vez que o abres. O ScndHand não guarda os teus dados: liga as ferramentas que já usas, cada uma com o seu próprio acesso.","Your data lives where you choose":"Os teus dados, onde quiseres","Recordings and transcripts stay in a folder on your laptop, or in Notion, Google Drive or wherever you send them, until you delete them. You can also have ScndHand clear out old recordings automatically.":"As gravações e transcrições ficam numa pasta do teu portátil, ou no Notion, Google Drive ou onde as enviares, até as apagares. E, se quiseres, o ScndHand apaga sozinho as gravações antigas.",
   "No bot in the meeting":"Sem bots na reunião","ScndHand listens through your own computer. You tell people you are taking notes, and that is it.":"O ScndHand ouve através do teu próprio computador. Avisas que estás a tomar notas, e pronto.",
   "Audio stays with you":"O áudio fica contigo","Recordings and transcripts stay on your machine. AI notes use your own key, only when you choose.":"As gravações e transcrições ficam no teu computador. As notas com IA usam a tua própria chave, só quando quiseres.",
   "For you and your team":"Para ti e a tua equipa","Personal notes for yourself, shared to-dos for the team, and a digest for whoever leads.":"Notas pessoais para ti, tarefas partilhadas para a equipa e um resumo para quem lidera.",
