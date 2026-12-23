@@ -1,0 +1,254 @@
+// /admin/stats: ScndHand site dashboard. Protected by STATS_PASSWORD (any username).
+// Same idea as the NODE dashboard, plus a beta funnel and an AI visibility section.
+
+const AI_HOSTS = /(^|\.)(chatgpt\.com|chat\.openai\.com|perplexity\.ai|claude\.ai|gemini\.google\.com|bard\.google\.com|copilot\.microsoft\.com|you\.com|phind\.com|meta\.ai|chat\.mistral\.ai|deepseek\.com|grok\.com|duck\.ai)$/;
+const AI_TAGS = /^(chatgpt|openai|perplexity|claude|gemini|copilot)/;
+
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = (n) => Number(n || 0).toLocaleString('en-GB');
+const flag = (cc) => (cc && /^[A-Z]{2}$/.test(cc) ? String.fromCodePoint(...[...cc].map((c) => 127397 + c.charCodeAt(0))) + ' ' : '');
+const countryName = (cc) => { try { return new Intl.DisplayNames(['en'], { type: 'region' }).of(cc); } catch { return cc || 'Unknown'; } };
+
+function unauthorized() {
+  return new Response('Login needed', { status: 401, headers: { 'WWW-Authenticate': 'Basic realm="ScndHand stats", charset="UTF-8"' } });
+}
+
+function authorised(request, env) {
+  if (!env.STATS_PASSWORD) return false;
+  const h = request.headers.get('authorization') || '';
+  if (!h.startsWith('Basic ')) return false;
+  try {
+    const pass = atob(h.slice(6)).split(':').slice(1).join(':');
+    // constant-time-ish compare
+    const a = new TextEncoder().encode(pass), b = new TextEncoder().encode(env.STATS_PASSWORD);
+    if (a.length !== b.length) return false;
+    let d = 0; for (let i = 0; i < a.length; i++) d |= a[i] ^ b[i];
+    return d === 0;
+  } catch { return false; }
+}
+
+function table(head, rows, empty = 'Nothing yet in this period.') {
+  if (!rows.length) return `<p class="empty">${empty}</p>`;
+  return `<table><thead><tr>${head.map((h, i) => `<th${i ? ' class="n"' : ''}>${h}</th>`).join('')}</tr></thead><tbody>${
+    rows.map((r) => `<tr>${r.map((c, i) => `<td${i ? ' class="n"' : ''}>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+}
+
+function sessions(events) {
+  // One visit = one person's events with no gap over 30 minutes.
+  const byVisitor = new Map();
+  for (const e of events) { if (!byVisitor.has(e.visitor)) byVisitor.set(e.visitor, []); byVisitor.get(e.visitor).push(e); }
+  const out = [];
+  for (const list of byVisitor.values()) {
+    list.sort((a, b) => a.created_at.localeCompare(b.created_at));
+    let cur = null, last = 0;
+    for (const e of list) {
+      const t = Date.parse(e.created_at);
+      if (!cur || t - last > 30 * 60e3) { cur = { steps: [], first: e }; out.push(cur); }
+      cur.steps.push(e); last = t;
+    }
+  }
+  return out;
+}
+
+const ago = (iso) => {
+  const m = Math.round((Date.now() - Date.parse(iso)) / 60e3);
+  if (m < 2) return 'just now'; if (m < 60) return `${m} min ago`;
+  const h = Math.round(m / 60); if (h < 24) return `${h} h ago`;
+  const d = Math.round(h / 24); return d === 1 ? 'yesterday' : `${d} days ago`;
+};
+
+export async function onRequestGet({ request, env }) {
+  if (!authorised(request, env)) return unauthorized();
+  if (!env.DB) return new Response('Database not connected (DB binding missing).', { status: 500 });
+
+  const url = new URL(request.url);
+  const days = [7, 30, 90, 365].includes(+url.searchParams.get('days')) ? +url.searchParams.get('days') : 30;
+  const since = new Date(Date.now() - days * 86400e3).toISOString().slice(0, 19) + 'Z';
+  const q = (sql, ...args) => env.DB.prepare(sql).bind(...args).all().then((r) => r.results || []);
+  const NOT_SEEN = `COALESCE(label,'') NOT LIKE 'Seen: %'`;
+
+  const [totals, botTotals, dailyPeople, dailyBots, pages, sources, tags, countries, cities, networks, devices,
+    visitsN, clicks, steps, botsBy, botPages, aiPages, scanners, events] = await Promise.all([
+    q(`SELECT COUNT(DISTINCT visitor) people, SUM(type='view') views, SUM(type='click' AND ${NOT_SEEN}) clicks FROM site_events WHERE created_at > ?`, since),
+    q(`SELECT SUM(category NOT IN ('scanner','monitor')) bots, SUM(category='monitor') monitor, SUM(blocked) blocked, SUM(category='ai') ai FROM bot_hits WHERE created_at > ?`, since),
+    q(`SELECT substr(created_at,1,10) d, COUNT(DISTINCT visitor) people, SUM(type='view') views FROM site_events WHERE created_at > ? GROUP BY d`, since),
+    q(`SELECT substr(created_at,1,10) d, COUNT(*) req, COUNT(DISTINCT bot) names, SUM(category='ai') ai, SUM(blocked) blocked FROM bot_hits WHERE created_at > ? AND category NOT IN ('scanner','monitor') GROUP BY d`, since),
+    q(`SELECT path, COUNT(*) views, COUNT(DISTINCT visitor) people FROM site_events WHERE type='view' AND created_at > ? GROUP BY path ORDER BY views DESC LIMIT 25`, since),
+    q(`SELECT COALESCE(referrer_host,'Direct / unknown') src, COUNT(DISTINCT visitor) people FROM site_events WHERE type='view' AND created_at > ? GROUP BY src ORDER BY people DESC LIMIT 20`, since),
+    q(`SELECT campaign, COUNT(DISTINCT visitor) people, SUM(type='view') views FROM site_events WHERE campaign IS NOT NULL AND created_at > ? GROUP BY campaign ORDER BY people DESC LIMIT 30`, since),
+    q(`SELECT country, COUNT(DISTINCT visitor) people FROM site_events WHERE created_at > ? GROUP BY country ORDER BY people DESC LIMIT 25`, since),
+    q(`SELECT city, country, COUNT(DISTINCT visitor) people FROM site_events WHERE city IS NOT NULL AND created_at > ? GROUP BY city, country ORDER BY people DESC LIMIT 20`, since),
+    q(`SELECT network, COUNT(DISTINCT visitor) people FROM site_events WHERE network IS NOT NULL AND created_at > ? GROUP BY network ORDER BY people DESC LIMIT 15`, since),
+    q(`SELECT device, COUNT(DISTINCT visitor) people FROM site_events WHERE created_at > ? GROUP BY device ORDER BY people DESC`, since),
+    q(`SELECT visitor, MAX(visit_n) n FROM site_events WHERE type='view' AND created_at > ? GROUP BY visitor`, since),
+    q(`SELECT label, path, COUNT(*) n, COUNT(DISTINCT visitor) people FROM site_events WHERE type='click' AND ${NOT_SEEN} AND label NOT LIKE 'FAQ: %' AND created_at > ? GROUP BY label, path ORDER BY n DESC LIMIT 40`, since),
+    q(`SELECT label, COUNT(DISTINCT visitor || substr(created_at,1,10)) people FROM site_events WHERE type='click' AND created_at > ? AND (label LIKE 'Seen: %' OR label LIKE 'Beta: %' OR label LIKE 'Download: %' OR label LIKE 'FAQ: %' OR label LIKE 'Language: %') GROUP BY label`, since),
+    q(`SELECT bot, category, COUNT(*) req, MAX(created_at) last, MAX(network) network, MAX(country) country, SUM(blocked) blocked, COUNT(DISTINCT ip) ips FROM bot_hits WHERE category NOT IN ('scanner') AND created_at > ? GROUP BY bot, category ORDER BY req DESC LIMIT 60`, since),
+    q(`SELECT path, COUNT(*) req, COUNT(DISTINCT bot) bots FROM bot_hits WHERE category NOT IN ('scanner','monitor') AND created_at > ? GROUP BY path ORDER BY req DESC LIMIT 20`, since),
+    q(`SELECT bot, path, COUNT(*) req FROM bot_hits WHERE category='ai' AND created_at > ? GROUP BY bot, path ORDER BY req DESC LIMIT 40`, since),
+    q(`SELECT path, COUNT(*) hits, MAX(country) country, MAX(network) network FROM bot_hits WHERE category='scanner' AND created_at > ? GROUP BY path ORDER BY hits DESC LIMIT 15`, since),
+    q(`SELECT created_at, type, path, label, visitor, device, country, referrer_host, campaign FROM site_events WHERE created_at > ? ORDER BY created_at DESC LIMIT 8000`, since),
+  ]);
+
+  const T = totals[0] || {}, B = botTotals[0] || {};
+
+  // ---- per day (with weekday on hover)
+  const pd = Object.fromEntries(dailyPeople.map((r) => [r.d, r])), bd = Object.fromEntries(dailyBots.map((r) => [r.d, r]));
+  const dayList = [];
+  for (let i = Math.min(days, 90) - 1; i >= 0; i--) {
+    const dt = new Date(Date.now() - i * 86400e3), key = dt.toISOString().slice(0, 10);
+    dayList.push({ key, label: dt.toLocaleDateString('en-GB', { weekday: 'long', day: '2-digit', month: 'short', timeZone: 'UTC' }),
+      people: pd[key]?.people || 0, views: pd[key]?.views || 0, bots: bd[key]?.req || 0, names: bd[key]?.names || 0, ai: bd[key]?.ai || 0, blocked: bd[key]?.blocked || 0 });
+  }
+  const maxP = Math.max(1, ...dayList.map((d) => d.people)), maxB = Math.max(1, ...dayList.map((d) => d.bots));
+  const chart = `<div class="chart">${dayList.map((d) => `<div class="col" tabindex="0" aria-label="${esc(d.label)}: ${d.people} people, ${d.bots} bot requests">
+    <div class="b" style="height:${(d.bots / maxB) * 45}%"></div><div class="p" style="height:${(d.people / maxP) * 100}%"></div>
+    <div class="tip"><strong>${esc(d.label)}</strong><span><b>${fmt(d.people)}</b> ${d.people === 1 ? 'person' : 'people'}</span><span class="sub">${fmt(d.views)} page views</span>
+    <span><b>${fmt(d.names)}</b> bots</span><span class="sub">${fmt(d.bots)} requests${d.ai ? `, ${fmt(d.ai)} from AI` : ''}${d.blocked ? `, ${fmt(d.blocked)} blocked` : ''}</span></div></div>`).join('')}</div>
+    <div class="axis"><span>${esc(dayList[0].label)}</span><span>${esc(dayList[dayList.length - 1].label)}</span></div>`;
+
+  // ---- steps (funnel, sections, FAQ, languages, downloads)
+  const st = Object.fromEntries(steps.map((r) => [r.label, r.people]));
+  const sum = (re) => steps.filter((r) => re.test(r.label)).reduce((a, r) => a + r.people, 0);
+  const peopleDays = new Set(events.filter((e) => e.type === 'view').map((e) => e.visitor + e.created_at.slice(0, 10))).size;
+  const funnel = [
+    ['Opened the page', peopleDays],
+    ['Saw How it works', st['Seen: How it works'] || 0],
+    ['Saw Privacy', st['Seen: Privacy'] || 0],
+    ['Saw Questions', st['Seen: Questions'] || 0],
+    ['Reached the end', st['Seen: End of page'] || 0],
+    ['Opened the beta form', sum(/^Beta: open/)],
+    ['Pressed Request access', st['Beta: request access'] || 0],
+    ['Joined the beta', sum(/^Beta: joined/)],
+  ];
+  const fmax = Math.max(1, funnel[0][1]);
+  const funnelHtml = `<table class="funnel"><thead><tr><th>Step</th><th class="n">People</th><th></th></tr></thead><tbody>${funnel.map(([l, n]) =>
+    `<tr><td>${l}</td><td class="n">${fmt(n)}</td><td class="bar"><i style="width:${Math.round((n / fmax) * 100)}%"></i></td></tr>`).join('')}</tbody></table>`;
+  const joinedAlone = st['Beta: joined · Alone'] || 0, joinedTeam = st['Beta: joined · Team'] || 0;
+  const faqRows = steps.filter((r) => r.label.startsWith('FAQ: ')).sort((a, b) => b.people - a.people).map((r) => [esc(r.label.slice(5)), fmt(r.people)]);
+  const langRows = steps.filter((r) => r.label.startsWith('Language: ')).sort((a, b) => b.people - a.people).map((r) => [esc(r.label.slice(10)), fmt(r.people)]);
+  const dlRows = steps.filter((r) => r.label.startsWith('Download: ')).map((r) => [esc(r.label.slice(10)), fmt(r.people)]);
+
+  // ---- AI visibility
+  const aiVisits = events.filter((e) => e.type === 'view' && ((e.referrer_host && AI_HOSTS.test(e.referrer_host)) || (e.campaign && AI_TAGS.test(e.campaign))));
+  const aiBy = new Map();
+  for (const e of aiVisits) {
+    const k = e.referrer_host && AI_HOSTS.test(e.referrer_host) ? e.referrer_host : e.campaign;
+    if (!aiBy.has(k)) aiBy.set(k, new Set()); aiBy.get(k).add(e.visitor);
+  }
+  const aiRefRows = [...aiBy].sort((a, b) => b[1].size - a[1].size).map(([k, s]) => [esc(k), fmt(s.size)]);
+  const aiBotRows = aiPages.map((r) => [esc(r.bot), `<code>${esc(r.path)}</code>`, fmt(r.req)]);
+
+  // ---- routes
+  const vis = sessions(events.slice().reverse());
+  const routeCount = new Map(), next = new Map();
+  for (const s of vis) {
+    const views = s.steps.filter((e) => e.type === 'view').map((e) => e.path);
+    if (!views.length) continue;
+    const key = views.join(' → ');
+    const r = routeCount.get(key) || { n: 0, clicks: 0 }; r.n++; r.clicks += s.steps.filter((e) => e.type === 'click' && !(e.label || '').startsWith('Seen: ')).length; routeCount.set(key, r);
+    views.forEach((p, i) => { const to = views[i + 1] || 'Left the site'; if (!next.has(p)) next.set(p, new Map()); next.get(p).set(to, (next.get(p).get(to) || 0) + 1); });
+  }
+  const routeRows = [...routeCount].sort((a, b) => b[1].n - a[1].n).slice(0, 15).map(([k, r]) => [esc(k), fmt(r.n), (r.clicks / r.n).toFixed(1)]);
+  const nextHtml = [...next].sort((a, b) => [...b[1].values()].reduce((x, y) => x + y, 0) - [...a[1].values()].reduce((x, y) => x + y, 0)).slice(0, 8).map(([from, m]) => {
+    const total = [...m.values()].reduce((x, y) => x + y, 0);
+    return `<div class="next"><b>${esc(from)}</b> <span class="muted">${fmt(total)} times</span><div>${[...m].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([to, n]) => `<span>${esc(to)} ${Math.round((n / total) * 100)}%</span>`).join('')}</div></div>`;
+  }).join('') || '<p class="empty">Nothing yet in this period.</p>';
+  const recent = vis.filter((s) => s.steps.length > 1).sort((a, b) => b.steps[b.steps.length - 1].created_at.localeCompare(a.steps[a.steps.length - 1].created_at)).slice(0, 25).map((s) => {
+    const f = s.first, lastAt = s.steps[s.steps.length - 1].created_at;
+    const meta = [ago(lastAt), f.country ? flag(f.country) + esc(countryName(f.country)) : null, esc(f.device), f.referrer_host ? 'from ' + esc(f.referrer_host) : null, f.campaign ? 'link: ' + esc(f.campaign) : null].filter(Boolean).join(' · ');
+    const trail = s.steps.filter((e) => !(e.label || '').startsWith('Seen: ')).map((e) => e.type === 'view' ? `<code>${esc(e.path)}</code>` : `clicked “${esc(e.label)}”`).join(' <span class="muted">→</span> ');
+    return `<div class="visit"><div class="muted small">${meta}</div><div>${trail}</div></div>`;
+  }).join('') || '<p class="empty">No visits with more than one step yet.</p>';
+
+  // ---- new vs returning
+  let first = 0, two = 0, four = 0, unknown = 0;
+  for (const r of visitsN) { if (!r.n) unknown++; else if (r.n === 1) first++; else if (r.n <= 3) two++; else four++; }
+  const returning = two + four, known = first + returning;
+
+  const monitorNote = B.monitor ? `<p class="muted small">Uptime checks are counted apart: ${fmt(B.monitor)} pings in this period.</p>` : '';
+  const periodLinks = [7, 30, 90, 365].map((d) => `<a href="?days=${d}"${d === days ? ' class="on"' : ''}>${d === 365 ? '1 year' : d + ' days'}</a>`).join('');
+  const devTotal = devices.reduce((a, r) => a + r.people, 0) || 1;
+
+  const html = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>ScndHand · Site stats</title>
+<link rel="icon" href="/assets/favicon.png">
+<style>
+:root{--ink:#111;--muted:#777;--faint:#cfcfcb;--line:#e8e8e4}
+*{box-sizing:border-box;margin:0}body{font-family:'Inter Tight',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:var(--ink);background:#fafaf8;padding:40px 24px 80px;max-width:1100px;margin:0 auto;font-size:14px}
+h1{font-size:34px;letter-spacing:-.04em;font-weight:600}h2{font-size:20px;letter-spacing:-.03em;font-weight:600;margin:48px 0 6px}
+.lead{color:var(--muted);margin-bottom:14px;max-width:720px;line-height:1.5}.muted{color:var(--muted)}.small{font-size:12px}
+.periods{margin:14px 0 24px;display:flex;gap:6px}.periods a{padding:6px 12px;border:1px solid var(--line);border-radius:99px;color:var(--ink);text-decoration:none}.periods a.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}.kpi{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px}.kpi b{display:block;font-size:30px;letter-spacing:-.03em;font-weight:600}.kpi span{color:var(--muted)}
+.chart{display:flex;align-items:flex-end;gap:2px;height:180px;margin-top:16px;border-bottom:1px solid var(--line)}
+.col{flex:1;height:100%;position:relative;display:flex;align-items:flex-end;justify-content:center;outline:none}.col .p{width:60%;background:var(--ink);border-radius:2px 2px 0 0;position:relative;z-index:1}.col .b{position:absolute;bottom:0;width:90%;background:var(--faint);border-radius:2px 2px 0 0}
+.col:hover,.col:focus{background:rgba(0,0,0,.04)}.tip{display:none;position:absolute;bottom:calc(100% + 8px);left:50%;transform:translateX(-50%);z-index:5;background:#111;color:#fff;padding:10px 12px;border-radius:8px;white-space:nowrap;font-size:12px}
+.tip strong{display:block;font-weight:500;margin-bottom:4px}.tip span{display:block}.tip .sub{color:#b9b9b4;margin-bottom:2px}.col:hover .tip,.col:focus .tip{display:block}
+.col:nth-child(-n+4) .tip{left:0;transform:none}.col:nth-last-child(-n+4) .tip{left:auto;right:0;transform:none}
+.axis{display:flex;justify-content:space-between;color:var(--muted);font-size:12px;margin-top:6px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:28px}@media(max-width:800px){.grid2{grid-template-columns:1fr}}
+table{width:100%;border-collapse:collapse;margin-top:10px;background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden}th,td{text-align:left;padding:8px 12px;border-bottom:1px solid var(--line);vertical-align:top}th{font-weight:500;color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.04em}.n{text-align:right;white-space:nowrap}
+.funnel .bar{width:40%}.funnel .bar i{display:block;height:8px;background:var(--ink);border-radius:4px}
+code{font-family:ui-monospace,Menlo,monospace;font-size:12px;background:#f0f0ec;padding:1px 5px;border-radius:4px}
+.visit{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-top:8px;line-height:1.7}
+.next{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-top:8px}.next div{margin-top:6px;display:flex;flex-wrap:wrap;gap:6px}.next div span{background:#f0f0ec;border-radius:99px;padding:2px 10px;font-size:12px}
+.empty{color:var(--muted);margin-top:10px}.foot{margin-top:56px;color:var(--muted);font-size:12px;line-height:1.6}
+</style></head><body>
+<h1>Site stats</h1><p class="muted"><a href="/" style="color:inherit">← Back to site</a></p>
+<div class="periods">${periodLinks}</div>
+<div class="kpis">
+ <div class="kpi"><b>${fmt(T.people)}</b><span>People</span></div>
+ <div class="kpi"><b>${fmt(T.views)}</b><span>Page views</span></div>
+ <div class="kpi"><b>${fmt(sum(/^Beta: joined/))}</b><span>Joined the beta</span></div>
+ <div class="kpi"><b>${fmt(aiVisits.length ? new Set(aiVisits.map((e) => e.visitor)).size : 0)}</b><span>People sent by AI</span></div>
+ <div class="kpi"><b>${fmt(B.ai)}</b><span>AI bot reads</span></div>
+ <div class="kpi"><b>${fmt(B.bots)}</b><span>Bot requests</span></div>
+</div>
+
+<h2>Traffic per day</h2><p class="lead">Black: people. Grey: bots. Hover a day (or tap it on a phone) for the numbers. Times are UTC.</p>${chart}${monitorNote}
+
+<h2>Beta funnel</h2><p class="lead">How far people get, counted once per person per day.${joinedAlone + joinedTeam ? ` Of those who joined: ${fmt(joinedAlone)} working alone, ${fmt(joinedTeam)} with a team.` : ''}</p>${funnelHtml}
+<div class="grid2">
+ <div><h2>Questions opened</h2><p class="lead">Which FAQ answers people read: what they want to know before trying.</p>${table(['Question', 'People'], faqRows)}</div>
+ <div><h2>Downloads and language</h2><p class="lead">Download buttons are still "coming soon": clicks show demand per system.</p>${table(['Download', 'People'], dlRows, 'No download clicks yet.')}${table(['Language picked', 'People'], langRows, 'Nobody switched language yet.')}</div>
+</div>
+
+<h2>AI visibility</h2><p class="lead">Is ScndHand reaching people through AI? Left: people who arrived from an AI assistant (by referrer, or ChatGPT's own utm tag). Right: what AI crawlers and assistants read here.</p>
+<div class="grid2"><div>${table(['Sent by', 'People'], aiRefRows, 'No visits from AI assistants yet.')}</div><div>${table(['AI bot', 'Page', 'Reads'], aiBotRows, 'No AI bot reads yet.')}</div></div>
+
+<h2>Routes</h2><p class="lead">How people move through the site. One visit = one person's pages and clicks with no break over 30 minutes. "Clicks" = average clicks per visit on that route.</p>
+${table(['Most common routes', 'Visits', 'Clicks'], routeRows)}
+<h2>After each page</h2>${nextHtml}
+<h2>Recent visits, step by step</h2><p class="lead">The last 25 visits with more than one step.</p>${recent}
+
+<div class="grid2">
+ <div><h2>Where people came from</h2>${table(['Source', 'People'], sources.map((r) => [esc(r.src), fmt(r.people)]))}</div>
+ <div><h2>Tagged links</h2><p class="lead">Add <code>?from=name</code> to any link you share, e.g. <code>scndhand.com/?from=linkedin-launch</code>.</p>${table(['Link', 'People', 'Page views'], tags.map((r) => [esc(r.campaign), fmt(r.people), fmt(r.views)]), 'No tagged links used yet.')}</div>
+</div>
+
+<h2>New vs returning</h2><p class="lead">From an anonymous visit count kept in each visitor's browser (no ID). Returning: ${fmt(returning)}${known ? ` (${Math.round((returning / known) * 100)}%)` : ''}.</p>
+${table(['How often they have visited', 'People'], [['First visit', fmt(first)], ['2 to 3 visits', fmt(two)], ['4 or more', fmt(four)], ['Unknown', fmt(unknown)]])}
+
+<div class="grid2">
+ <div><h2>Clicks</h2>${table(['What was clicked', 'Page', 'Clicks', 'People'], clicks.map((r) => [esc(r.label), `<code>${esc(r.path)}</code>`, fmt(r.n), fmt(r.people)]))}</div>
+ <div><h2>Top pages</h2>${table(['Page', 'Views', 'People'], pages.map((r) => [`<code>${esc(r.path)}</code>`, fmt(r.views), fmt(r.people)]))}
+  <h2>Devices</h2>${table(['Device', 'People'], devices.map((r) => [esc(r.device || 'unknown'), `${fmt(r.people)} · ${Math.round((r.people / devTotal) * 100)}%`]))}</div>
+</div>
+
+<div class="grid2">
+ <div><h2>Countries</h2>${table(['Where', 'People'], countries.map((r) => [flag(r.country) + esc(r.country ? countryName(r.country) : 'Unknown'), fmt(r.people)]))}</div>
+ <div><h2>Cities</h2>${table(['City', 'People'], cities.map((r) => [flag(r.country) + esc(r.city), fmt(r.people)]))}
+  <h2>Networks</h2><p class="lead">Who provides the visitor's internet: often names the organisation.</p>${table(['Network', 'People'], networks.map((r) => [esc(r.network), fmt(r.people)]))}</div>
+</div>
+
+<h2>Bots</h2><p class="lead">Automated visitors, by who they are. SEO tools, anonymous scripts, scanners and Bytespider are refused (${fmt(B.blocked)} requests blocked in this period).</p>
+${table(['Bot', 'Kind', 'Network', 'Requests', 'Last seen'], botsBy.map((r) => [esc(r.bot) + (r.blocked ? ' <span class="muted small">blocked</span>' : ''), esc(r.category), esc([r.country ? flag(r.country) : '', r.network || ''].join('')) + (r.ips > 1 ? ` <span class="muted small">+${r.ips - 1} IPs</span>` : ''), fmt(r.req), ago(r.last)]))}
+<div class="grid2">
+ <div><h2>Pages bots read most</h2><p class="lead">What search engines and AI tools are learning about ScndHand.</p>${table(['Page', 'Requests', 'Bots'], botPages.map((r) => [`<code>${esc(r.path)}</code>`, fmt(r.req), fmt(r.bots)]))}</div>
+ <div><h2>Scanners</h2><p class="lead">Probing for weak spots. Normal background noise, all refused.</p>${table(['Tried', 'Hits'], scanners.map((r) => [`<code>${esc(r.path)}</code> <span class="muted small">${flag(r.country)}${esc(r.network || '')}</span>`, fmt(r.hits)]))}</div>
+</div>
+
+<p class="foot">First-party stats stored in ScndHand's own Cloudflare D1 database. No cookies. People are counted once per day from a code that resets daily; their IP addresses are never stored. Full IP kept for bots only. Location and network from Cloudflare.</p>
+</body></html>`;
+  return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' } });
+}

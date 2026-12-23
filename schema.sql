@@ -1,0 +1,35 @@
+-- ScndHand site analytics (Cloudflare D1). Apply with:
+--   npx wrangler d1 execute scndhand-stats --remote --file=schema.sql
+CREATE TABLE IF NOT EXISTS site_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')),
+  type TEXT NOT NULL CHECK (type IN ('view','click')),
+  path TEXT NOT NULL,
+  label TEXT,
+  href TEXT,
+  referrer_host TEXT,
+  visitor TEXT NOT NULL,
+  device TEXT,
+  country TEXT,
+  city TEXT,
+  network TEXT,
+  visit_n INTEGER,
+  campaign TEXT
+);
+CREATE INDEX IF NOT EXISTS site_events_created ON site_events (created_at);
+CREATE INDEX IF NOT EXISTS site_events_visitor ON site_events (visitor, created_at);
+
+-- Bots: logged on the server (they rarely run JavaScript). Full IP kept for bots only.
+CREATE TABLE IF NOT EXISTS bot_hits (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')),
+  bot TEXT NOT NULL,
+  category TEXT NOT NULL,
+  path TEXT NOT NULL,
+  blocked INTEGER NOT NULL DEFAULT 0,
+  user_agent TEXT,
+  ip TEXT,
+  country TEXT,
+  network TEXT
+);
+CREATE INDEX IF NOT EXISTS bot_hits_created ON bot_hits (created_at);

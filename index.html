@@ -6,6 +6,13 @@
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://www.scndhand.com/">
 <link rel="canonical" href="https://www.scndhand.com/">
+<link rel="alternate" type="text/markdown" href="https://www.scndhand.com/index.md" title="ScndHand as plain text">
+<link rel="alternate" type="text/plain" href="https://www.scndhand.com/llms.txt" title="ScndHand summary for AI tools">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "ScndHand", "url": "https://www.scndhand.com/", "applicationCategory": "BusinessApplication", "applicationSubCategory": "AI meeting notes", "operatingSystem": "Windows, macOS", "description": "ScndHand records your calls on your own computer, transcribes them locally and turns them into a summary, decisions, action points and to-dos for each person. No bot joins the meeting.", "image": "https://www.scndhand.com/assets/share.jpg", "inLanguage": ["en", "es", "pt"], "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR", "description": "Free during the private beta", "availability": "https://schema.org/PreOrder"}, "featureList": ["No meeting bot", "Local transcription with Whisper", "English, Spanish and Portuguese", "Summary, decisions, action points and to-dos by person", "Notes sent to Notion", "Works with Meet, Teams, Zoom, WhatsApp and Slack huddles", "No account or password"]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "Organization", "name": "ScndHand", "url": "https://www.scndhand.com/", "logo": "https://www.scndhand.com/assets/favicon.png"}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebSite", "name": "ScndHand", "url": "https://www.scndhand.com/", "inLanguage": "en"}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Is ScndHand free?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. ScndHand is free during the private beta, with no subscription and no seat licences. If you want AI notes, they use your own AI account or key, only when you choose."}}, {"@type": "Question", "name": "Does a bot join my meeting?", "acceptedAnswer": {"@type": "Answer", "text": "No. ScndHand listens through your own computer, using your microphone and the computer's sound, so nobody extra appears in the call. You tell people you are taking notes, and that is it."}}, {"@type": "Question", "name": "Where is my audio processed?", "acceptedAnswer": {"@type": "Answer", "text": "On your own computer. Transcription runs locally with open-source Whisper, and your audio is never uploaded to ScndHand."}}, {"@type": "Question", "name": "Which call apps does it work with?", "acceptedAnswer": {"@type": "Answer", "text": "Any call on your computer: Google Meet, Microsoft Teams, Zoom, WhatsApp, Slack huddles and others."}}, {"@type": "Question", "name": "Which languages does it understand?", "acceptedAnswer": {"@type": "Answer", "text": "English, Spanish and Portuguese."}}, {"@type": "Question", "name": "Do I need an account?", "acceptedAnswer": {"@type": "Answer", "text": "No account and no password. ScndHand asks only for your name and email the first time you open it."}}, {"@type": "Question", "name": "Where do my notes go?", "acceptedAnswer": {"@type": "Answer", "text": "To Notion today, with Slack and your calendar next. Recordings and transcripts stay in a folder on your laptop until you delete them."}}, {"@type": "Question", "name": "Which computers does it run on?", "acceptedAnswer": {"@type": "Answer", "text": "Windows and macOS. Downloads open to beta testers first; join the private beta and we will email you when yours is ready."}}]}</script>
+
 <meta property="og:title" content="ScndHand · Your calls, turned into notes and to-dos">
 <meta property="og:description" content="Records on your laptop. No bot in the meeting. Summary and tasks straight to Notion.">
 <meta property="og:image" content="https://www.scndhand.com/assets/share.jpg">
@@ -72,6 +79,16 @@
   .p div { border-top:1px solid var(--line); padding-top:20px; }
   .p h4 { font-size:20px; font-weight:600; letter-spacing:-0.03em; margin-bottom:8px; }
   .p p { font-size:15px; color:var(--muted); line-height:1.5; }
+
+  /* questions */
+  section.q { padding:40px 32px 120px; max-width:860px; }
+  .q details { border-top:1px solid var(--line); padding:18px 0; }
+  .q details:last-child { border-bottom:1px solid var(--line); }
+  .q summary { font-size:20px; font-weight:600; letter-spacing:-0.03em; cursor:pointer; list-style:none; display:flex; justify-content:space-between; gap:16px; }
+  .q summary::-webkit-details-marker { display:none; }
+  .q summary::after { content:"+"; color:var(--muted); font-weight:400; }
+  .q details[open] summary::after { content:"−"; }
+  .q p { font-size:15px; color:var(--muted); line-height:1.5; margin-top:10px; max-width:640px; }
 
 
   .dot { width:9px; height:9px; border-radius:50%; background:#e5484d; animation:pulse 1.6s infinite; display:inline-block; }
@@ -156,24 +173,23 @@
   .langs button { background:none; border:0; font:inherit; font-size:13px; font-weight:500; color:var(--faint); cursor:pointer; padding:4px 5px; }
   .langs button.on, .langs button:hover { color:var(--ink); }
 </style>
-<meta name="description" content="Records on your laptop. No bot in the meeting. Summary and tasks straight to Notion.">
 </head>
 <body>
 
 <header>
   <nav class="nav"><a href="#how">How it works</a><a href="#privacy">Privacy</a></nav>
   <a class="brand" href="#"><img src="assets/logo-glass.png" alt="ScndHand"></a>
-  <div class="right"><span class="langs"><button data-l="en" onclick="setLang('en')">EN</button><button data-l="es" onclick="setLang('es')">ES</button><button data-l="pt" onclick="setLang('pt')">PT</button></span><a class="pill" href="#beta" onclick="openBeta(event)">Private beta</a></div>
+  <div class="right"><span class="langs"><button data-l="en" onclick="setLang('en')">EN</button><button data-l="es" onclick="setLang('es')">ES</button><button data-l="pt" onclick="setLang('pt')">PT</button></span><a class="pill" href="#beta" data-track="Beta: open (nav)" onclick="openBeta(event)">Private beta</a></div>
 </header>
 
 <section class="hero">
   <h1>Your calls, turned into notes and to-dos</h1>
   <p class="sub">ScndHand records your calls on your own computer and turns them into a summary, action points and to-dos for each person. No bot in the meeting.</p>
   <div class="ctas">
-    <a class="pill off" href="#" aria-disabled="true">Download for Windows</a>
-    <a class="pill light off" href="#" aria-disabled="true">Download for Mac</a>
+    <a class="pill off" href="#" aria-disabled="true" data-track="Download: Windows (soon)">Download for Windows</a>
+    <a class="pill light off" href="#" aria-disabled="true" data-track="Download: Mac (soon)">Download for Mac</a>
   </div>
-  <p class="soon">Coming soon, beta testers first. <a href="#beta" onclick="openBeta(event)" style="color:var(--ink);text-decoration:underline">Join the private beta</a></p>
+  <p class="soon">Coming soon, beta testers first. <a href="#beta" data-track="Beta: open (hero)" onclick="openBeta(event)" style="color:var(--ink);text-decoration:underline">Join the private beta</a></p>
 </section>
 
 <div class="app">
@@ -232,6 +248,18 @@
   <div><h4>For you and your team</h4><p>Personal notes for yourself, shared to-dos for the team, and a digest for whoever leads.</p></div>
 </section>
 
+<section class="q" id="faq">
+  <h2 class="h2">Questions</h2>
+  <details><summary>Is ScndHand free?</summary><p>Yes. ScndHand is free during the private beta, with no subscription and no seat licences. If you want AI notes, they use your own AI account or key, only when you choose.</p></details>
+  <details><summary>Does a bot join my meeting?</summary><p>No. ScndHand listens through your own computer, using your microphone and the computer's sound, so nobody extra appears in the call. You tell people you are taking notes, and that is it.</p></details>
+  <details><summary>Where is my audio processed?</summary><p>On your own computer. Transcription runs locally with open-source Whisper, and your audio is never uploaded to ScndHand.</p></details>
+  <details><summary>Which call apps does it work with?</summary><p>Any call on your computer: Google Meet, Microsoft Teams, Zoom, WhatsApp, Slack huddles and others.</p></details>
+  <details><summary>Which languages does it understand?</summary><p>English, Spanish and Portuguese.</p></details>
+  <details><summary>Do I need an account?</summary><p>No account and no password. ScndHand asks only for your name and email the first time you open it.</p></details>
+  <details><summary>Where do my notes go?</summary><p>To Notion today, with Slack and your calendar next. Recordings and transcripts stay in a folder on your laptop until you delete them.</p></details>
+  <details><summary>Which computers does it run on?</summary><p>Windows and macOS. Downloads open to beta testers first; join the private beta and we will email you when yours is ready.</p></details>
+</section>
+
 <div class="ov" id="beta" onclick="if(event.target===this)closeBeta()">
   <form class="sheet" id="beta-form" onsubmit="sendBeta(event)">
     <button type="button" class="x" onclick="closeBeta()" aria-label="Close">×</button>
@@ -245,7 +273,7 @@
         <label><input type="radio" name="use" value="Alone" required><span>Working alone</span></label>
         <label><input type="radio" name="use" value="Team"><span>With a team</span></label>
       </div>
-      <button class="pill" type="submit" id="beta-go">Request access</button>
+      <button class="pill" type="submit" id="beta-go" data-track="Beta: request access">Request access</button>
       <p class="err" id="beta-err">Something went wrong. Please try again.</p>
       <p class="fine">We only use your email to send your invite. No spam.</p>
     </div>
@@ -270,7 +298,7 @@ async function sendBeta(e) {
     const r = await fetch(BETA_ENDPOINT, { method: "POST", headers: { "Accept": "application/json" }, body: new FormData(f) });
     if (!r.ok) throw new Error(r.status);
     document.getElementById("beta-ask").style.display = "none";
-    document.getElementById("beta-done").style.display = "";
+    document.getElementById("beta-done").style.display = ""; if (window.scndTrack) scndTrack("Beta: joined · " + (new FormData(f).get("use") || ""));
   } catch (x) { err.style.display = ""; go.disabled = false; go.textContent = t("Request access"); }
 }
 </script>
@@ -316,7 +344,8 @@ const I18N = {
   "Something went wrong. Please try again.":"Algo ha fallado. Inténtalo de nuevo.","We only use your email to send your invite. No spam.":"Solo usamos tu email para enviarte la invitación. Sin spam.",
   "You're on the list.":"Ya estás en la lista.","We'll be in touch soon.":"Te escribiremos pronto.",
   "Always ask before you record a call.":"Pide siempre permiso antes de grabar una llamada.",
-  "Sending…":"Enviando…","you@email.com":"tu@email.com"
+  "Sending…":"Enviando…","you@email.com":"tu@email.com",
+  "Questions":"Preguntas","Is ScndHand free?":"¿ScndHand es gratis?","Yes. ScndHand is free during the private beta, with no subscription and no seat licences. If you want AI notes, they use your own AI account or key, only when you choose.":"Sí. ScndHand es gratis durante la beta privada, sin suscripción ni licencias por usuario. Si quieres notas con IA, usan tu propia cuenta o clave de IA, solo cuando tú lo decides.","Does a bot join my meeting?":"¿Entra un bot en mi reunión?","No. ScndHand listens through your own computer, using your microphone and the computer's sound, so nobody extra appears in the call. You tell people you are taking notes, and that is it.":"No. ScndHand escucha a través de tu propio ordenador, con tu micrófono y el sonido del ordenador, así que nadie más aparece en la llamada. Avisas de que estás tomando notas, y listo.","Where is my audio processed?":"¿Dónde se procesa mi audio?","On your own computer. Transcription runs locally with open-source Whisper, and your audio is never uploaded to ScndHand.":"En tu propio ordenador. La transcripción se hace en local con Whisper, de código abierto, y tu audio nunca se sube a ScndHand.","Which call apps does it work with?":"¿Con qué apps de llamadas funciona?","Any call on your computer: Google Meet, Microsoft Teams, Zoom, WhatsApp, Slack huddles and others.":"Con cualquier llamada en tu ordenador: Google Meet, Microsoft Teams, Zoom, WhatsApp, huddles de Slack y otras.","Which languages does it understand?":"¿Qué idiomas entiende?","English, Spanish and Portuguese.":"Inglés, español y portugués.","Do I need an account?":"¿Necesito una cuenta?","No account and no password. ScndHand asks only for your name and email the first time you open it.":"Sin cuenta ni contraseña. ScndHand solo te pide tu nombre y email la primera vez que lo abres.","Where do my notes go?":"¿Adónde van mis notas?","To Notion today, with Slack and your calendar next. Recordings and transcripts stay in a folder on your laptop until you delete them.":"A Notion hoy, y pronto a Slack y a tu calendario. Las grabaciones y transcripciones se quedan en una carpeta de tu portátil hasta que las borres.","Which computers does it run on?":"¿En qué ordenadores funciona?","Windows and macOS. Downloads open to beta testers first; join the private beta and we will email you when yours is ready.":"Windows y macOS. Las descargas se abren primero a quienes prueban la beta; apúntate a la beta privada y te escribiremos cuando la tuya esté lista."
  },
  pt: {
   "How it works":"Como funciona","Privacy":"Privacidade","Private beta":"Beta privada",
@@ -350,7 +379,8 @@ const I18N = {
   "Something went wrong. Please try again.":"Algo correu mal. Tenta outra vez.","We only use your email to send your invite. No spam.":"Só usamos o teu email para te enviar o convite. Sem spam.",
   "You're on the list.":"Já estás na lista.","We'll be in touch soon.":"Entraremos em contacto em breve.",
   "Always ask before you record a call.":"Pede sempre autorização antes de gravar uma chamada.",
-  "Sending…":"A enviar…","you@email.com":"tu@email.com"
+  "Sending…":"A enviar…","you@email.com":"tu@email.com",
+  "Questions":"Perguntas","Is ScndHand free?":"O ScndHand é gratuito?","Yes. ScndHand is free during the private beta, with no subscription and no seat licences. If you want AI notes, they use your own AI account or key, only when you choose.":"Sim. O ScndHand é gratuito durante a beta privada, sem subscrição nem licenças por utilizador. Se quiseres notas com IA, usam a tua própria conta ou chave de IA, só quando escolheres.","Does a bot join my meeting?":"Entra um bot na minha reunião?","No. ScndHand listens through your own computer, using your microphone and the computer's sound, so nobody extra appears in the call. You tell people you are taking notes, and that is it.":"Não. O ScndHand ouve através do teu próprio computador, com o teu microfone e o som do computador, por isso ninguém a mais aparece na chamada. Avisas que estás a tirar notas, e pronto.","Where is my audio processed?":"Onde é processado o meu áudio?","On your own computer. Transcription runs locally with open-source Whisper, and your audio is never uploaded to ScndHand.":"No teu próprio computador. A transcrição corre localmente com o Whisper, de código aberto, e o teu áudio nunca é enviado para o ScndHand.","Which call apps does it work with?":"Com que apps de chamadas funciona?","Any call on your computer: Google Meet, Microsoft Teams, Zoom, WhatsApp, Slack huddles and others.":"Com qualquer chamada no teu computador: Google Meet, Microsoft Teams, Zoom, WhatsApp, huddles do Slack e outras.","Which languages does it understand?":"Que línguas entende?","English, Spanish and Portuguese.":"Inglês, espanhol e português.","Do I need an account?":"Preciso de uma conta?","No account and no password. ScndHand asks only for your name and email the first time you open it.":"Sem conta nem palavra-passe. O ScndHand só pede o teu nome e email da primeira vez que o abres.","Where do my notes go?":"Para onde vão as minhas notas?","To Notion today, with Slack and your calendar next. Recordings and transcripts stay in a folder on your laptop until you delete them.":"Para o Notion hoje, e em breve para o Slack e o teu calendário. As gravações e transcrições ficam numa pasta do teu portátil até as apagares.","Which computers does it run on?":"Em que computadores funciona?","Windows and macOS. Downloads open to beta testers first; join the private beta and we will email you when yours is ready.":"Windows e macOS. As transferências abrem primeiro para quem testa a beta; junta-te à beta privada e enviamos-te um email quando a tua estiver pronta."
  }
 };
 let LANG = "en";
@@ -386,5 +416,6 @@ function setLang(l) {
   setLang(l);
 })();
 </script>
+<script src="/assets/t.js" defer></script>
 </body>
 </html>
