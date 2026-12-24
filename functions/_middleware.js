@@ -6,6 +6,11 @@ export async function onRequest(context) {
   const { request, env, next } = context;
   const url = new URL(request.url);
   const path = url.pathname;
+  // One address: scndhand.com and the pages.dev production host go to www (same banner, same stats).
+  if (url.hostname === 'scndhand.com' || url.hostname === 'scndhand-site.pages.dev') {
+    url.hostname = 'www.scndhand.com';
+    return Response.redirect(url.toString(), 301);
+  }
   if (path.startsWith('/api/') || path.startsWith('/admin')) return next();
 
   const ua = request.headers.get('user-agent') || '';

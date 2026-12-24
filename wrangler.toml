@@ -5,4 +5,4 @@ pages_build_output_dir = "dist"
 [[d1_databases]]
 binding = "DB"
 database_name = "scndhand-stats"
-database_id = "REPLACE_AFTER_CREATING"
+database_id = "912d66fd-dc06-4bc2-bde5-b046ddee867d"
