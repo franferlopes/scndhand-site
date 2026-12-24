@@ -173,6 +173,23 @@
   .langs button { background:none; border:0; font:inherit; font-size:13px; font-weight:500; color:var(--faint); cursor:pointer; padding:4px 5px; }
   .langs button.on, .langs button:hover { color:var(--ink); }
 </style>
+<script>
+// Which computer is this? Sets <html data-os="mac|win|mob|any"> before the page paints.
+(function(){var u=navigator.userAgent||"",p=(navigator.userAgentData&&navigator.userAgentData.platform)||navigator.platform||"",
+touch=navigator.maxTouchPoints>1,os="any";
+if(/iPhone|iPad|iPod|Android|Mobile/i.test(u)||(/Mac/i.test(p)&&touch))os="mob";else if(/Mac/i.test(p)||/Macintosh/.test(u))os="mac";else if(/Win/i.test(p)||/Windows/.test(u))os="win";
+document.documentElement.setAttribute("data-os",os);})();
+</script>
+<style>
+  .os-mac,.os-win,.os-mob,.os-pc{display:none}
+  html[data-os=mac] .os-mac,html[data-os=win] .os-win,html[data-os=mob] .os-mob{display:inline-flex}
+  html[data-os=mac] .soon .os-mac,html[data-os=win] .soon .os-win,html[data-os=mob] .soon .os-mob,html[data-os=mac] .os-pc,html[data-os=win] .os-pc{display:inline}
+  html[data-os=any] .ctas .os-mac,html[data-os=any] .ctas .os-win{display:inline-flex}
+  html[data-os=any] .os-pc{display:inline}
+  .pill .ic{width:17px;height:17px;margin-top:-2px}
+  .soon a{color:var(--ink);text-decoration:underline;margin-left:4px}
+  .ctas .pill{cursor:pointer}
+</style>
 </head>
 <body>
 
@@ -186,10 +203,15 @@
   <h1>Your calls, turned into notes and to-dos</h1>
   <p class="sub">ScndHand records your calls on your own computer and turns them into a summary, action points and to-dos for each person. No bot in the meeting.</p>
   <div class="ctas">
-    <a class="pill off" href="#" aria-disabled="true" data-track="Download: Windows (soon)">Download for Windows</a>
-    <a class="pill light off" href="#" aria-disabled="true" data-track="Download: Mac (soon)">Download for Mac</a>
+    <a class="pill os-mac" href="#beta" data-track="Download: Mac" onclick="openBeta(event,'Mac')"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16.4 12.6c0-2.4 2-3.6 2.1-3.7-1.1-1.7-2.9-1.9-3.5-1.9-1.5-.2-2.9.9-3.7.9-.8 0-1.9-.9-3.2-.8-1.6 0-3.1 1-4 2.4-1.7 3-.4 7.3 1.2 9.7.8 1.2 1.8 2.5 3 2.4 1.2 0 1.7-.8 3.1-.8s1.9.8 3.2.8c1.3 0 2.1-1.2 2.9-2.4.9-1.4 1.3-2.7 1.3-2.8-.1 0-2.4-.9-2.4-3.8zM14 5.5c.7-.8 1.1-1.9 1-3-1 0-2.1.7-2.8 1.5-.6.7-1.2 1.8-1 2.9 1.1.1 2.1-.6 2.8-1.4z"/></svg>Download for Mac</a>
+    <a class="pill os-win" href="#beta" data-track="Download: Windows" onclick="openBeta(event,'Windows')"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 5.1l7.4-1v7.2H3V5.1zm0 13.8l7.4 1v-7.1H3v6.1zm8.2 1.1L21 21.5v-8.7h-9.8V20zm0-15.9v7.2H21V2.5l-9.8 1.6z"/></svg>Download for Windows</a>
+    <a class="pill os-mob" href="#beta" data-track="Download: from a phone" onclick="openBeta(event,'')">Send it to my computer</a>
   </div>
-  <p class="soon">Coming soon, beta testers first. <a href="#beta" data-track="Beta: open (hero)" onclick="openBeta(event)" style="color:var(--ink);text-decoration:underline">Join the private beta</a></p>
+  <p class="soon">
+    <span class="os-mac">You're on a Mac, so this is your version.</span><span class="os-win">You're on Windows, so this is your version.</span><span class="os-mob">ScndHand runs on Mac and Windows. Leave your email and we'll send the link to your computer.</span>
+    <span class="os-pc">Free during the beta: we'll email you the download.</span>
+    <a class="os-mac" href="#beta" data-track="Download: Windows (other)" onclick="openBeta(event,'Windows')">Need Windows?</a><a class="os-win" href="#beta" data-track="Download: Mac (other)" onclick="openBeta(event,'Mac')">Need the Mac version?</a>
+  </p>
 </section>
 
 <div class="app">
@@ -270,6 +292,10 @@
       <input type="hidden" name="_subject" value="New ScndHand beta sign-up">
       <input type="email" name="email" required placeholder="you@email.com" autocomplete="email">
       <div class="seg">
+        <label><input type="radio" name="computer" value="Mac" required><span>Mac</span></label>
+        <label><input type="radio" name="computer" value="Windows"><span>Windows</span></label>
+      </div>
+      <div class="seg">
         <label><input type="radio" name="use" value="Alone" required><span>Working alone</span></label>
         <label><input type="radio" name="use" value="Team"><span>With a team</span></label>
       </div>
@@ -285,7 +311,12 @@
 </div>
 <script>
 const BETA_ENDPOINT = "https://formspree.io/f/xnpvonkp";
-function openBeta(e) { if (e) e.preventDefault(); document.getElementById("beta").classList.add("on"); setTimeout(() => document.querySelector("#beta input[type=email]").focus(), 50); }
+function openBeta(e, os) {
+  if (e) e.preventDefault();
+  if (os === undefined) { const d = document.documentElement.dataset.os; os = d === "mac" ? "Mac" : d === "win" ? "Windows" : ""; }
+  document.querySelectorAll('#beta input[name=computer]').forEach(r => { r.checked = r.value === os; });
+  if (e && os !== undefined && window.scndTrack && e.currentTarget && /^Download/.test(e.currentTarget.dataset.track || "")) scndTrack("Beta: open (download)");
+  document.getElementById("beta").classList.add("on"); setTimeout(() => document.querySelector("#beta input[type=email]").focus(), 50); }
 function closeBeta() { document.getElementById("beta").classList.remove("on"); }
 document.addEventListener("keydown", e => { if (e.key === "Escape") closeBeta(); });
 if (location.hash === "#beta") openBeta();
@@ -298,7 +329,7 @@ async function sendBeta(e) {
     const r = await fetch(BETA_ENDPOINT, { method: "POST", headers: { "Accept": "application/json" }, body: new FormData(f) });
     if (!r.ok) throw new Error(r.status);
     document.getElementById("beta-ask").style.display = "none";
-    document.getElementById("beta-done").style.display = ""; if (window.scndTrack) scndTrack("Beta: joined · " + (new FormData(f).get("use") || ""));
+    document.getElementById("beta-done").style.display = ""; if (window.scndTrack) scndTrack("Beta: joined · " + (new FormData(f).get("use") || "") + " · " + (new FormData(f).get("computer") || ""));
   } catch (x) { err.style.display = ""; go.disabled = false; go.textContent = t("Request access"); }
 }
 </script>
@@ -340,6 +371,7 @@ const I18N = {
   "Audio stays with you":"El audio se queda contigo","Recordings and transcripts stay on your machine. AI notes use your own key, only when you choose.":"Las grabaciones y transcripciones se quedan en tu equipo. Las notas con IA usan tu propia clave, solo cuando tú quieras.",
   "For you and your team":"Para ti y tu equipo","Personal notes for yourself, shared to-dos for the team, and a digest for whoever leads.":"Notas personales para ti, tareas compartidas para el equipo y un resumen para quien lidera.",
   "Free while in beta. We'll email you when your download is ready.":"Gratis durante la beta. Te escribiremos cuando tu descarga esté lista.",
+  "Send it to my computer":"Envíalo a mi ordenador","You're on a Mac, so this is your version.":"Estás en un Mac, así que esta es tu versión.","You're on Windows, so this is your version.":"Estás en Windows, así que esta es tu versión.","ScndHand runs on Mac and Windows. Leave your email and we'll send the link to your computer.":"ScndHand funciona en Mac y Windows. Deja tu email y te enviamos el enlace para tu ordenador.","Free during the beta: we'll email you the download.":"Gratis durante la beta: te enviamos la descarga por email.","Need Windows?":"¿Necesitas Windows?","Need the Mac version?":"¿Necesitas la versión para Mac?",
   "Working alone":"Trabajo por mi cuenta","With a team":"Con un equipo","Request access":"Solicitar acceso",
   "Something went wrong. Please try again.":"Algo ha fallado. Inténtalo de nuevo.","We only use your email to send your invite. No spam.":"Solo usamos tu email para enviarte la invitación. Sin spam.",
   "You're on the list.":"Ya estás en la lista.","We'll be in touch soon.":"Te escribiremos pronto.",
@@ -375,6 +407,7 @@ const I18N = {
   "Audio stays with you":"O áudio fica contigo","Recordings and transcripts stay on your machine. AI notes use your own key, only when you choose.":"As gravações e transcrições ficam no teu computador. As notas com IA usam a tua própria chave, só quando quiseres.",
   "For you and your team":"Para ti e a tua equipa","Personal notes for yourself, shared to-dos for the team, and a digest for whoever leads.":"Notas pessoais para ti, tarefas partilhadas para a equipa e um resumo para quem lidera.",
   "Free while in beta. We'll email you when your download is ready.":"Grátis durante a beta. Enviamos-te um email quando o download estiver pronto.",
+  "Send it to my computer":"Envia para o meu computador","You're on a Mac, so this is your version.":"Estás num Mac, por isso esta é a tua versão.","You're on Windows, so this is your version.":"Estás no Windows, por isso esta é a tua versão.","ScndHand runs on Mac and Windows. Leave your email and we'll send the link to your computer.":"O ScndHand funciona em Mac e Windows. Deixa o teu email e enviamos-te o link para o computador.","Free during the beta: we'll email you the download.":"Grátis durante a beta: enviamos-te o download por email.","Need Windows?":"Precisas do Windows?","Need the Mac version?":"Precisas da versão para Mac?",
   "Working alone":"Trabalho por conta própria","With a team":"Com uma equipa","Request access":"Pedir acesso",
   "Something went wrong. Please try again.":"Algo correu mal. Tenta outra vez.","We only use your email to send your invite. No spam.":"Só usamos o teu email para te enviar o convite. Sem spam.",
   "You're on the list.":"Já estás na lista.","We'll be in touch soon.":"Entraremos em contacto em breve.",
