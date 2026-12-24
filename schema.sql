@@ -51,3 +51,17 @@ CREATE TABLE IF NOT EXISTS app_events (
 );
 CREATE INDEX IF NOT EXISTS app_events_created ON app_events (created_at);
 CREATE INDEX IF NOT EXISTS app_events_install ON app_events (install, created_at);
+
+-- People who set up the app: the name and email they typed on the welcome screen (the app says so there).
+-- Lets Francisco add them as Google sign-in users and contact them.
+CREATE TABLE IF NOT EXISTS signups (
+  email TEXT PRIMARY KEY,
+  name TEXT,
+  os TEXT,
+  version TEXT,
+  lang TEXT,
+  country TEXT,
+  news INTEGER DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')),
+  last_seen TEXT
+);

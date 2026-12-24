@@ -122,6 +122,10 @@ export async function onRequestGet({ request, env }) {
   if (!env.DB) return new Response('Database not connected (DB binding missing).', { status: 500 });
   const since = new Date(Date.now() - days * 86400e3).toISOString().slice(0, 19) + 'Z';
   const q = (sql, ...args) => env.DB.prepare(sql).bind(...args).all().then((r) => r.results || []);
+  // People who set up the app (welcome screen): add them as Google sign-in users, or get in touch.
+  const signups = await q(`SELECT email, name, os, version, country, news, created_at, last_seen FROM signups ORDER BY created_at DESC LIMIT 500`).catch(() => []);
+  const peopleHtml = `<h2>People using the app</h2><p class="lead">The name and email each person typed when they set up ScndHand (${fmt(signups.length)}). To let someone use Sign in with Google, add their email under Google Cloud → Google Auth Platform → Audience → Test users.${signups.length ? ` <button onclick="navigator.clipboard.writeText(${esc(JSON.stringify(signups.map((r) => r.email).join(', ')))});this.textContent='Copied'" style="margin-left:6px">Copy all emails</button>` : ''}</p>`
+    + table(['Name', 'Email', 'Computer', 'Version', 'News', 'Joined'], signups.map((r) => [esc(r.name || ''), `<code>${esc(r.email)}</code>`, esc(r.os || ''), esc(r.version || ''), r.news ? 'yes' : '', esc((r.created_at || '').slice(0, 10)) + (r.country ? ' ' + flag(r.country) : '')]), 'Nobody has set up the app yet.');
   // Every site_events query counts people only, not automated browsers from data centres.
   const qh = (sql, ...args) => q(sql.replace(/FROM site_events WHERE /g, `FROM site_events WHERE ${HUMAN} AND `), ...args);
   const NOT_SEEN = `COALESCE(label,'') NOT LIKE 'Seen: %'`;
@@ -336,6 +340,7 @@ ${siteBar('scndhand', days)}<div class="wrap">
 ${dcPeople ? `<p class="muted small" style="margin-top:10px">Not counted above: ${fmt(dcPeople)} automated browsers from data centres (cloud servers and proxy companies, listed under Bots).</p>` : ''}
 <p class="muted small" style="margin-top:6px" id="me-note"></p>
 
+${peopleHtml}
 <h2>Traffic per day</h2><p class="lead">Black: people. Grey: bots. Hover a day (or tap it on a phone) for the numbers. Times are UTC.</p>${chart}${monitorNote}
 
 <h2>Download funnel</h2><p class="lead">How far people get, counted once per person per day.${joinedAlone + joinedTeam ? ` Of those who asked for the link on a phone: ${fmt(joinedAlone)} working alone, ${fmt(joinedTeam)} with a team.` : ''}</p>${funnelHtml}
