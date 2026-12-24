@@ -164,7 +164,7 @@ export async function onRequestGet({ request, env }) {
     `<tr><td>${l}</td><td class="n">${fmt(n)}</td><td class="bar"><i style="width:${Math.round((n / fmax) * 100)}%"></i></td></tr>`).join('')}</tbody></table>`;
   const joinedAlone = st['Beta: joined · Alone'] || 0, joinedTeam = st['Beta: joined · Team'] || 0;
   const faqRows = steps.filter((r) => r.label.startsWith('FAQ: ')).sort((a, b) => b.people - a.people).map((r) => [esc(r.label.slice(5)), fmt(r.people)]);
-  const langRows = steps.filter((r) => r.label.startsWith('Language: ')).sort((a, b) => b.people - a.people).map((r) => [esc(r.label.slice(10)), fmt(r.people)]);
+  const langRows = steps.filter((r) => r.label.startsWith('Seen: Language: ')).sort((a, b) => b.people - a.people).map((r) => [esc(r.label.slice(16)), fmt(r.people)]);
   const dlRows = steps.filter((r) => r.label.startsWith('Download: ')).map((r) => [esc(r.label.slice(10)), fmt(r.people)]);
 
   // ---- AI visibility
@@ -258,7 +258,7 @@ ${siteBar('scndhand', days)}<div class="wrap">
 <h2>Beta funnel</h2><p class="lead">How far people get, counted once per person per day.${joinedAlone + joinedTeam ? ` Of those who joined: ${fmt(joinedAlone)} working alone, ${fmt(joinedTeam)} with a team.` : ''}</p>${funnelHtml}
 <div class="grid2">
  <div><h2>Questions opened</h2><p class="lead">Which FAQ answers people read: what they want to know before trying.</p>${table(['Question', 'People'], faqRows)}</div>
- <div><h2>Downloads and language</h2><p class="lead">Download buttons are still "coming soon": clicks show demand per system.</p>${table(['Download', 'People'], dlRows, 'No download clicks yet.')}${table(['Language picked', 'People'], langRows, 'Nobody switched language yet.')}</div>
+ <div><h2>Downloads and language</h2><p class="lead">Which computer people asked for, and the language their computer is set to (the site follows it: Spanish, Portuguese or French, otherwise English).</p>${table(['Download', 'People'], dlRows, 'No download clicks yet.')}${table(['Computer language', 'People'], langRows, 'No visits yet.')}</div>
 </div>
 
 <h2>AI visibility</h2><p class="lead">Is ScndHand reaching people through AI? Left: people who arrived from an AI assistant (by referrer, or ChatGPT's own utm tag). Right: what AI crawlers and assistants read here.</p>
