@@ -123,7 +123,7 @@ export async function onRequestGet({ request, env }) {
     q(`SELECT label, COUNT(DISTINCT visitor || substr(created_at,1,10)) people FROM site_events WHERE type='click' AND created_at > ? AND (label LIKE 'Seen: %' OR label LIKE 'Beta: %' OR label LIKE 'Download: %' OR label LIKE 'FAQ: %' OR label LIKE 'Language: %') GROUP BY label`, since),
     q(`SELECT bot, category, COUNT(*) req, MAX(created_at) last, MAX(network) network, MAX(country) country, SUM(blocked) blocked, COUNT(DISTINCT ip) ips FROM bot_hits WHERE category NOT IN ('scanner') AND created_at > ? GROUP BY bot, category ORDER BY req DESC LIMIT 60`, since),
     q(`SELECT path, COUNT(*) req, COUNT(DISTINCT bot) bots FROM bot_hits WHERE category NOT IN ('scanner','monitor') AND created_at > ? GROUP BY path ORDER BY req DESC LIMIT 20`, since),
-    q(`SELECT bot, path, COUNT(*) req FROM bot_hits WHERE category='ai' AND created_at > ? GROUP BY bot, path ORDER BY req DESC LIMIT 40`, since),
+    q(`SELECT bot, path, COUNT(*) req, MAX(created_at) last FROM bot_hits WHERE category='ai' AND created_at > ? GROUP BY bot, path ORDER BY req DESC LIMIT 400`, since),
     q(`SELECT path, COUNT(*) hits, MAX(country) country, MAX(network) network FROM bot_hits WHERE category='scanner' AND created_at > ? GROUP BY path ORDER BY hits DESC LIMIT 15`, since),
     q(`SELECT created_at, type, path, label, visitor, device, country, referrer_host, campaign FROM site_events WHERE created_at > ? ORDER BY created_at DESC LIMIT 8000`, since),
   ]);
@@ -169,13 +169,25 @@ export async function onRequestGet({ request, env }) {
 
   // ---- AI visibility
   const aiVisits = events.filter((e) => e.type === 'view' && ((e.referrer_host && AI_HOSTS.test(e.referrer_host)) || (e.campaign && AI_TAGS.test(e.campaign))));
+  const AI_NAMES = [[/chatgpt|openai/i, 'ChatGPT'], [/claude/i, 'Claude'], [/perplexity/i, 'Perplexity'], [/gemini|bard\.google/i, 'Gemini'], [/copilot/i, 'Copilot'],
+    [/meta\.ai/i, 'Meta AI'], [/mistral/i, 'Mistral Le Chat'], [/deepseek/i, 'DeepSeek'], [/grok/i, 'Grok'], [/you\.com/i, 'You.com'], [/phind/i, 'Phind'], [/duck\.ai/i, 'Duck.ai']];
+  const aiName = (e) => { for (const [re, n] of AI_NAMES) if ((e.referrer_host && re.test(e.referrer_host)) || (e.campaign && re.test(e.campaign))) return n; return 'Other AI'; };
   const aiBy = new Map();
   for (const e of aiVisits) {
-    const k = e.referrer_host && AI_HOSTS.test(e.referrer_host) ? e.referrer_host : e.campaign;
-    if (!aiBy.has(k)) aiBy.set(k, new Set()); aiBy.get(k).add(e.visitor);
+    const k = aiName(e);
+    if (!aiBy.has(k)) aiBy.set(k, { people: new Set(), pages: {} });
+    const g = aiBy.get(k); g.people.add(e.visitor); g.pages[e.path] = (g.pages[e.path] || 0) + 1;
   }
-  const aiRefRows = [...aiBy].sort((a, b) => b[1].size - a[1].size).map(([k, s]) => [esc(k), fmt(s.size)]);
-  const aiBotRows = aiPages.map((r) => [esc(r.bot), `<code>${esc(r.path)}</code>`, fmt(r.req)]);
+  const aiRefRows = [...aiBy].sort((a, b) => b[1].people.size - a[1].people.size).map(([k, g]) => [esc(k),
+    Object.entries(g.pages).sort((x, y) => y[1] - x[1]).slice(0, 3).map(([p]) => `<code>${esc(p)}</code>`).join(' '), fmt(g.people.size)]);
+  const LIVE_AI = /user asked|OpenAI search|ChatGPT Agent/i, aiBots = new Map();
+  for (const r of aiPages) {
+    if (!aiBots.has(r.bot)) aiBots.set(r.bot, { bot: r.bot, live: LIVE_AI.test(r.bot), req: 0, last: r.last, pages: [] });
+    const b = aiBots.get(r.bot); b.req += r.req; if (r.last > b.last) b.last = r.last; if (b.pages.length < 3) b.pages.push(r.path);
+  }
+  const botRow = (b) => [`${esc(b.bot)} <span class="muted small">${b.pages.map(esc).join(', ')}</span>`, fmt(b.req), ago(b.last)];
+  const aiLiveRows = [...aiBots.values()].filter((b) => b.live).sort((a, b) => b.req - a.req).map(botRow);
+  const aiCrawlRows = [...aiBots.values()].filter((b) => !b.live).sort((a, b) => b.req - a.req).map(botRow);
 
   // ---- routes
   const vis = sessions(events.slice().reverse());
@@ -261,8 +273,8 @@ ${siteBar('scndhand', days)}<div class="wrap">
  <div><h2>Downloads and language</h2><p class="lead">Which computer people asked for, and the language their computer is set to (the site follows it: Spanish, Portuguese or French, otherwise English).</p>${table(['Download', 'People'], dlRows, 'No download clicks yet.')}${table(['Computer language', 'People'], langRows, 'No visits yet.')}</div>
 </div>
 
-<h2>AI visibility</h2><p class="lead">Is ScndHand reaching people through AI? Left: people who arrived from an AI assistant (by referrer, or ChatGPT's own utm tag). Right: what AI crawlers and assistants read here.</p>
-<div class="grid2"><div>${table(['Sent by', 'People'], aiRefRows, 'No visits from AI assistants yet.')}</div><div>${table(['AI bot', 'Page', 'Reads'], aiBotRows, 'No AI bot reads yet.')}</div></div>
+<h2>AI assistants</h2><p class="lead">Is ScndHand showing up in AI answers? Left: people who clicked through from an AI assistant (by the site that sent them, or ChatGPT's own link tag). Right: AI tools reading the site, live because someone just asked about it, or crawling to learn and index it.</p>
+<div class="grid2"><div>${table(['Sent by', 'Landed on', 'People'], aiRefRows, 'Nobody has arrived from an AI assistant in this period yet.', 2)}</div><div>${table(['Live: someone asked an AI', 'Reads', 'Last'], aiLiveRows, 'No live AI reads yet.')}${table(['Crawlers: learning and indexing', 'Reads', 'Last'], aiCrawlRows, 'No AI crawler reads yet.')}</div></div>
 
 <h2>Routes</h2><p class="lead">How people move through the site. One visit = one person's pages and clicks with no break over 30 minutes. "Clicks" = average clicks per visit on that route.</p>
 ${table(['Most common routes', 'Visits', 'Clicks'], routeRows)}
