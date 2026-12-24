@@ -6,6 +6,15 @@ import { TRACKED_LINKS } from '../../lib/tracked-links.js';
 const AI_HOSTS = /(^|\.)(chatgpt\.com|chat\.openai\.com|perplexity\.ai|claude\.ai|gemini\.google\.com|bard\.google\.com|copilot\.microsoft\.com|you\.com|phind\.com|meta\.ai|chat\.mistral\.ai|deepseek\.com|grok\.com|duck\.ai)$/;
 const AI_TAGS = /^(chatgpt|openai|perplexity|claude|gemini|copilot)/;
 
+// Automated browsers run from data centres (cloud servers, proxy companies). They run the page's
+// JavaScript like a person would, so they reach site_events; their network gives them away.
+// Not listed on purpose: Cloudflare, Akamai Technologies and Fastly (iCloud Private Relay users).
+const DC_NETWORKS = ['amazon', 'google llc', 'google cloud', 'digitalocean', 'ovh', 'hetzner', 'connected cloud', 'linode', 'vultr', 'choopa', 'constant company',
+  'contabo', 'scaleway', 'online s.a.s', 'oracle', 'alibaba', 'tencent', 'huawei cloud', 'leaseweb', 'm247', 'datacamp', 'palo alto networks', 'code200', 'hostroyale',
+  '3xk tech', 'logicweb', 'eveo', 'truview', 'hostinger', 'hosting', 'server', 'data center', 'datacenter', 'data services', 'colocation', 'vps'];
+const DC_SQL = '(' + DC_NETWORKS.map((w) => `network LIKE '%${w}%'`).join(' OR ') + ')';
+const HUMAN = `(network IS NULL OR NOT ${DC_SQL})`;
+
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = (n) => Number(n || 0).toLocaleString('en-GB');
 const flag = (cc) => (cc && /^[A-Z]{2}$/.test(cc) ? String.fromCodePoint(...[...cc].map((c) => 127397 + c.charCodeAt(0))) + ' ' : '');
@@ -87,6 +96,7 @@ async function otherSite(site, days, env) {
   let page = await r.text();
   // Its own links keep working (base = its site); its period buttons stay inside this dashboard.
   page = page.replace(/<head([^>]*)>/i, `<head$1><base href="${site.origin}" target="_top">`)
+    .replace(/<\/head>/i, `<style>html,body{background:#fafaf8}.admin.stats{max-width:1100px;margin:0 auto;padding:40px 24px 80px;background:transparent}</style></head>`)
     .replace(/href="\?days=/g, `href="${HUB}?site=${site.id}&amp;days=`);
   return shell(`<iframe title="${site.name} stats" srcdoc="${esc(page)}" sandbox="allow-scripts allow-popups allow-top-navigation-by-user-activation" allow="clipboard-write" style="display:block;border:0;width:100%;height:calc(100vh - 47px)"></iframe>`);
 }
@@ -103,30 +113,34 @@ export async function onRequestGet({ request, env }) {
   if (!env.DB) return new Response('Database not connected (DB binding missing).', { status: 500 });
   const since = new Date(Date.now() - days * 86400e3).toISOString().slice(0, 19) + 'Z';
   const q = (sql, ...args) => env.DB.prepare(sql).bind(...args).all().then((r) => r.results || []);
+  // Every site_events query counts people only, not automated browsers from data centres.
+  const qh = (sql, ...args) => q(sql.replace(/FROM site_events WHERE /g, `FROM site_events WHERE ${HUMAN} AND `), ...args);
   const NOT_SEEN = `COALESCE(label,'') NOT LIKE 'Seen: %'`;
 
   const [totals, botTotals, dailyPeople, dailyBots, pages, sources, tags, countries, cities, networks, devices,
-    visitsN, clicks, steps, botsBy, botPages, aiPages, scanners, events] = await Promise.all([
-    q(`SELECT COUNT(DISTINCT visitor) people, SUM(type='view') views, SUM(type='click' AND ${NOT_SEEN}) clicks FROM site_events WHERE created_at > ?`, since),
+    visitsN, clicks, steps, botsBy, botPages, aiPages, scanners, events, dcRows] = await Promise.all([
+    qh(`SELECT COUNT(DISTINCT visitor) people, SUM(type='view') views, SUM(type='click' AND ${NOT_SEEN}) clicks FROM site_events WHERE created_at > ?`, since),
     q(`SELECT SUM(category NOT IN ('scanner','monitor')) bots, SUM(category='monitor') monitor, SUM(blocked) blocked, SUM(category='ai') ai FROM bot_hits WHERE created_at > ?`, since),
-    q(`SELECT substr(created_at,1,10) d, COUNT(DISTINCT visitor) people, SUM(type='view') views FROM site_events WHERE created_at > ? GROUP BY d`, since),
+    qh(`SELECT substr(created_at,1,10) d, COUNT(DISTINCT visitor) people, SUM(type='view') views FROM site_events WHERE created_at > ? GROUP BY d`, since),
     q(`SELECT substr(created_at,1,10) d, COUNT(*) req, COUNT(DISTINCT bot) names, SUM(category='ai') ai, SUM(blocked) blocked FROM bot_hits WHERE created_at > ? AND category NOT IN ('scanner','monitor') GROUP BY d`, since),
-    q(`SELECT path, COUNT(*) views, COUNT(DISTINCT visitor) people FROM site_events WHERE type='view' AND created_at > ? GROUP BY path ORDER BY views DESC LIMIT 25`, since),
-    q(`SELECT COALESCE(referrer_host,'Direct / unknown') src, COUNT(DISTINCT visitor) people FROM site_events WHERE type='view' AND created_at > ? GROUP BY src ORDER BY people DESC LIMIT 20`, since),
-    q(`SELECT campaign, COUNT(DISTINCT visitor) people, SUM(type='view') views, COUNT(DISTINCT CASE WHEN label LIKE 'Beta: joined%' THEN visitor END) joined FROM site_events WHERE campaign IS NOT NULL AND created_at > ? GROUP BY campaign ORDER BY people DESC LIMIT 30`, since),
-    q(`SELECT country, COUNT(DISTINCT visitor) people FROM site_events WHERE created_at > ? GROUP BY country ORDER BY people DESC LIMIT 25`, since),
-    q(`SELECT city, country, COUNT(DISTINCT visitor) people FROM site_events WHERE city IS NOT NULL AND created_at > ? GROUP BY city, country ORDER BY people DESC LIMIT 20`, since),
-    q(`SELECT network, COUNT(DISTINCT visitor) people FROM site_events WHERE network IS NOT NULL AND created_at > ? GROUP BY network ORDER BY people DESC LIMIT 15`, since),
-    q(`SELECT device, COUNT(DISTINCT visitor) people FROM site_events WHERE created_at > ? GROUP BY device ORDER BY people DESC`, since),
-    q(`SELECT visitor, MAX(visit_n) n FROM site_events WHERE type='view' AND created_at > ? GROUP BY visitor`, since),
-    q(`SELECT label, path, COUNT(*) n, COUNT(DISTINCT visitor) people FROM site_events WHERE type='click' AND ${NOT_SEEN} AND label NOT LIKE 'FAQ: %' AND created_at > ? GROUP BY label, path ORDER BY n DESC LIMIT 40`, since),
-    q(`SELECT label, COUNT(DISTINCT visitor || substr(created_at,1,10)) people FROM site_events WHERE type='click' AND created_at > ? AND (label LIKE 'Seen: %' OR label LIKE 'Beta: %' OR label LIKE 'Download: %' OR label LIKE 'FAQ: %' OR label LIKE 'Language: %') GROUP BY label`, since),
+    qh(`SELECT path, COUNT(*) views, COUNT(DISTINCT visitor) people FROM site_events WHERE type='view' AND created_at > ? GROUP BY path ORDER BY views DESC LIMIT 25`, since),
+    qh(`SELECT COALESCE(referrer_host,'Direct / unknown') src, COUNT(DISTINCT visitor) people FROM site_events WHERE type='view' AND created_at > ? GROUP BY src ORDER BY people DESC LIMIT 20`, since),
+    qh(`SELECT campaign, COUNT(DISTINCT visitor) people, SUM(type='view') views, COUNT(DISTINCT CASE WHEN label LIKE 'Beta: joined%' THEN visitor END) joined FROM site_events WHERE campaign IS NOT NULL AND created_at > ? GROUP BY campaign ORDER BY people DESC LIMIT 30`, since),
+    qh(`SELECT country, COUNT(DISTINCT visitor) people FROM site_events WHERE created_at > ? GROUP BY country ORDER BY people DESC LIMIT 25`, since),
+    qh(`SELECT city, country, COUNT(DISTINCT visitor) people FROM site_events WHERE city IS NOT NULL AND created_at > ? GROUP BY city, country ORDER BY people DESC LIMIT 20`, since),
+    qh(`SELECT network, COUNT(DISTINCT visitor) people FROM site_events WHERE network IS NOT NULL AND created_at > ? GROUP BY network ORDER BY people DESC LIMIT 15`, since),
+    qh(`SELECT device, COUNT(DISTINCT visitor) people FROM site_events WHERE created_at > ? GROUP BY device ORDER BY people DESC`, since),
+    qh(`SELECT visitor, MAX(visit_n) n FROM site_events WHERE type='view' AND created_at > ? GROUP BY visitor`, since),
+    qh(`SELECT label, path, COUNT(*) n, COUNT(DISTINCT visitor) people FROM site_events WHERE type='click' AND ${NOT_SEEN} AND label NOT LIKE 'FAQ: %' AND created_at > ? GROUP BY label, path ORDER BY n DESC LIMIT 40`, since),
+    qh(`SELECT label, COUNT(DISTINCT visitor || substr(created_at,1,10)) people FROM site_events WHERE type='click' AND created_at > ? AND (label LIKE 'Seen: %' OR label LIKE 'Beta: %' OR label LIKE 'Download: %' OR label LIKE 'FAQ: %' OR label LIKE 'Language: %') GROUP BY label`, since),
     q(`SELECT bot, category, COUNT(*) req, MAX(created_at) last, MAX(network) network, MAX(country) country, SUM(blocked) blocked, COUNT(DISTINCT ip) ips FROM bot_hits WHERE category NOT IN ('scanner') AND created_at > ? GROUP BY bot, category ORDER BY req DESC LIMIT 60`, since),
     q(`SELECT path, COUNT(*) req, COUNT(DISTINCT bot) bots FROM bot_hits WHERE category NOT IN ('scanner','monitor') AND created_at > ? GROUP BY path ORDER BY req DESC LIMIT 20`, since),
     q(`SELECT bot, path, COUNT(*) req, MAX(created_at) last FROM bot_hits WHERE category='ai' AND created_at > ? GROUP BY bot, path ORDER BY req DESC LIMIT 400`, since),
     q(`SELECT path, COUNT(*) hits, MAX(country) country, MAX(network) network FROM bot_hits WHERE category='scanner' AND created_at > ? GROUP BY path ORDER BY hits DESC LIMIT 15`, since),
-    q(`SELECT created_at, type, path, label, visitor, device, country, referrer_host, campaign FROM site_events WHERE created_at > ? ORDER BY created_at DESC LIMIT 8000`, since),
+    qh(`SELECT created_at, type, path, label, visitor, device, country, referrer_host, campaign FROM site_events WHERE created_at > ? ORDER BY created_at DESC LIMIT 8000`, since),
+    q(`SELECT network, COUNT(DISTINCT visitor) people, SUM(type='view') views FROM site_events WHERE network IS NOT NULL AND ${DC_SQL} AND created_at > ? GROUP BY network ORDER BY people DESC LIMIT 20`, since),
   ]);
+  const dcPeople = dcRows.reduce((a, r) => a + r.people, 0);
 
   const T = totals[0] || {}, B = botTotals[0] || {};
 
@@ -257,13 +271,17 @@ ${siteBar('scndhand', days)}<div class="wrap">
 <h1>Site stats</h1><p class="muted"><a href="/" style="color:inherit">← Back to site</a></p>
 <div class="periods">${periodLinks}</div>
 <div class="kpis">
- <div class="kpi"><b>${fmt(T.people)}</b><span>People</span></div>
+ <div class="kpi"><b>${fmt(first + unknown)}</b><span>New people</span></div>
+ <div class="kpi"><b>${fmt(returning)}</b><span>Came back</span></div>
  <div class="kpi"><b>${fmt(T.views)}</b><span>Page views</span></div>
  <div class="kpi"><b>${fmt(sum(/^Beta: joined/))}</b><span>Joined the beta</span></div>
  <div class="kpi"><b>${fmt(aiVisits.length ? new Set(aiVisits.map((e) => e.visitor)).size : 0)}</b><span>People sent by AI</span></div>
  <div class="kpi"><b>${fmt(B.ai)}</b><span>AI bot reads</span></div>
  <div class="kpi"><b>${fmt(B.bots)}</b><span>Bot requests</span></div>
 </div>
+
+${dcPeople ? `<p class="muted small" style="margin-top:10px">Not counted above: ${fmt(dcPeople)} automated browsers from data centres (cloud servers and proxy companies, listed under Bots).</p>` : ''}
+<p class="muted small" style="margin-top:6px" id="me-note"></p>
 
 <h2>Traffic per day</h2><p class="lead">Black: people. Grey: bots. Hover a day (or tap it on a phone) for the numbers. Times are UTC.</p>${chart}${monitorNote}
 
@@ -289,7 +307,7 @@ ${table(['Most common routes', 'Visits', 'Clicks'], routeRows)}
 <h2>Links by place</h2><p class="lead">Use a different link in each place you share ScndHand, and see which place brings people and beta sign-ups. Copy a link below, or make a new one.</p>
 <p class="maker"><input id="tag-name" placeholder="name, e.g. linkedin-launch-post"><button type="button" id="tag-copy">Copy link</button><small id="tag-out"></small></p>
 ${linksTable}
-<h2>New vs returning</h2><p class="lead">From an anonymous visit count kept in each visitor's browser (no ID). Returning: ${fmt(returning)}${known ? ` (${Math.round((returning / known) * 100)}%)` : ''}.</p>
+<h2>New vs returning</h2><p class="lead">Each browser keeps an anonymous count of the days it has visited (no ID). "New people" counts each person once, on their first day; someone who comes back is counted under "Came back", not as new again. Returning: ${fmt(returning)}${known ? ` (${Math.round((returning / known) * 100)}%)` : ''}.</p>
 ${table(['How often they have visited', 'People'], [['First visit', fmt(first)], ['2 to 3 visits', fmt(two)], ['4 or more', fmt(four)], ['Unknown', fmt(unknown)]])}
 
 <div class="grid2">
@@ -305,13 +323,18 @@ ${table(['How often they have visited', 'People'], [['First visit', fmt(first)],
 
 <h2>Bots</h2><p class="lead">Automated visitors, by who they are. SEO tools, anonymous scripts, scanners and Bytespider are refused (${fmt(B.blocked)} requests blocked in this period).</p>
 ${table(['Bot', 'Kind', 'Network', 'Requests', 'Last seen'], botsBy.map((r) => [esc(r.bot) + (r.blocked ? ' <span class="muted small">blocked</span>' : ''), esc(r.category), esc([r.country ? flag(r.country) : '', r.network || ''].join('')) + (r.ips > 1 ? ` <span class="muted small">+${r.ips - 1} IPs</span>` : ''), fmt(r.req), ago(r.last)]))}
+<h2>Automated browsers from data centres</h2><p class="lead">These load the page like a browser does (link checkers, security scanners, preview tools), so they are kept out of the people numbers.</p>
+${table(['Network', 'Browsers', 'Page views'], dcRows.map((r) => [esc(r.network), fmt(r.people), fmt(r.views)]), 'None in this period.')}
 <div class="grid2">
  <div><h2>Pages bots read most</h2><p class="lead">What search engines and AI tools are learning about ScndHand.</p>${table(['Page', 'Requests', 'Bots'], botPages.map((r) => [`<code>${esc(r.path)}</code>`, fmt(r.req), fmt(r.bots)]))}</div>
  <div><h2>Scanners</h2><p class="lead">Probing for weak spots. Normal background noise, all refused.</p>${table(['Tried', 'Hits'], scanners.map((r) => [`<code>${esc(r.path)}</code> <span class="muted small">${flag(r.country)}${esc(r.network || '')}</span>`, fmt(r.hits)]))}</div>
 </div>
 
-<p class="foot">First-party stats stored in ScndHand's own Cloudflare D1 database. No cookies. People are counted once per day from a code that resets daily; their IP addresses are never stored. Full IP kept for bots only. Location and network from Cloudflare.</p>
+<p class="foot">First-party stats stored in ScndHand's own Cloudflare D1 database. No cookies. People are counted once per day from a code that resets daily (new vs returning comes from a visit count in the browser); data-centre browsers and your own browser (once you open this page in it) are left out; their IP addresses are never stored. Full IP kept for bots only. Location and network from Cloudflare.</p>
 <script>
+(function(){var m=document.getElementById('me-note');try{if(localStorage.getItem('scnd_me')!=='0'){localStorage.setItem('scnd_me','1');}
+var on=localStorage.getItem('scnd_me')==='1';m.innerHTML=on?'Your visits from this browser are not counted. <a href="#" id="me-t">Count them again</a>':'Your visits from this browser are counted. <a href="#" id="me-t">Stop counting me</a>';
+document.getElementById('me-t').onclick=function(e){e.preventDefault();localStorage.setItem('scnd_me',on?'0':'1');location.reload();};}catch(e){}})();
 (function(){var n=document.getElementById('tag-name'),o=document.getElementById('tag-out');
 function slug(){return n.value.toLowerCase().trim().replace(/[^a-z0-9._-]+/g,'-').replace(/^-+|-+$/g,'');}
 function link(){return slug()?'https://www.scndhand.com/?from='+slug():'';}

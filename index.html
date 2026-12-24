@@ -291,10 +291,7 @@ document.documentElement.setAttribute("data-os",os);})();
       <input type="hidden" name="lang" id="beta-lang" value="en">
       <input type="hidden" name="_subject" value="New ScndHand beta sign-up">
       <input type="email" name="email" required placeholder="you@email.com" autocomplete="email">
-      <div class="seg">
-        <label><input type="radio" name="computer" value="Mac" required><span>Mac</span></label>
-        <label><input type="radio" name="computer" value="Windows"><span>Windows</span></label>
-      </div>
+      <input type="hidden" name="computer" id="beta-os" value="">
       <div class="seg">
         <label><input type="radio" name="use" value="Alone" required><span>Working alone</span></label>
         <label><input type="radio" name="use" value="Team"><span>With a team</span></label>
@@ -314,7 +311,7 @@ const BETA_ENDPOINT = "https://formspree.io/f/xnpvonkp";
 function openBeta(e, os) {
   if (e) e.preventDefault();
   if (os === undefined) { const d = document.documentElement.dataset.os; os = d === "mac" ? "Mac" : d === "win" ? "Windows" : ""; }
-  document.querySelectorAll('#beta input[name=computer]').forEach(r => { r.checked = r.value === os; });
+  document.getElementById("beta-os").value = os || "";
   if (e && os !== undefined && window.scndTrack && e.currentTarget && /^Download/.test(e.currentTarget.dataset.track || "")) scndTrack("Beta: open (download)");
   document.getElementById("beta").classList.add("on"); setTimeout(() => document.querySelector("#beta input[type=email]").focus(), 50); }
 function closeBeta() { document.getElementById("beta").classList.remove("on"); }

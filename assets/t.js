@@ -3,6 +3,8 @@
    new from returning. Add data-track="Name" to any element to give it a clear label. */
 (function () {
   if (navigator.doNotTrack === '1' || /^\/admin/.test(location.pathname)) return;
+  // Opening the stats page in a browser marks it as the owner's, so its visits are not counted.
+  try { if (localStorage.getItem('scnd_me') === '1') return; } catch (e) {}
   // Tagged links: scndhand.com/?from=linkedin-post (utm_* works too). Kept for this tab only.
   var q = new URLSearchParams(location.search);
   var tag = q.get('from') || q.get('utm_campaign') || q.get('utm_source') || '';
