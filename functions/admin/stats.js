@@ -14,13 +14,14 @@ function unauthorized() {
 }
 
 function authorised(request, env) {
-  if (!env.STATS_PASSWORD) return false;
+  const secret = String(env.STATS_PASSWORD || "").replace(/[\r\n]+$/, "");
+  if (!secret) return false;
   const h = request.headers.get('authorization') || '';
   if (!h.startsWith('Basic ')) return false;
   try {
     const pass = atob(h.slice(6)).split(':').slice(1).join(':');
     // constant-time-ish compare
-    const a = new TextEncoder().encode(pass), b = new TextEncoder().encode(env.STATS_PASSWORD);
+    const a = new TextEncoder().encode(pass), b = new TextEncoder().encode(secret);
     if (a.length !== b.length) return false;
     let d = 0; for (let i = 0; i < a.length; i++) d |= a[i] ^ b[i];
     return d === 0;
