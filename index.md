@@ -2,7 +2,7 @@
 
 ScndHand records your calls on your own computer and turns them into a summary, action points and to-dos for each person. No bot in the meeting.
 
-Free during the private beta. Windows 10 and 11, and macOS 15 or later on Apple silicon. Download: https://www.scndhand.com
+Free. Windows 10 and 11, and macOS 15 or later on Apple silicon. Download: https://www.scndhand.com
 
 ## From call to to-do, on your own laptop
 
@@ -21,7 +21,7 @@ Free during the private beta. Windows 10 and 11, and macOS 15 or later on Apple 
 ## Questions
 
 **Is ScndHand free?**
-Yes. ScndHand is free during the private beta, with no subscription and no seat licences. If you want AI notes, they use your own AI account or key, only when you choose.
+Yes. ScndHand is free, with no subscription and no seat licences. If you want AI notes, they use your own AI account or key, only when you choose.
 
 **Does a bot join my meeting?**
 No. ScndHand listens through your own computer, using your microphone and the computer's sound, so nobody extra appears in the call. You tell people you are taking notes, and that is it.

@@ -1,5 +1,5 @@
 // /admin/stats: ScndHand site dashboard. Protected by STATS_PASSWORD (any username).
-// Same idea as the NODE dashboard, plus a beta funnel and an AI visibility section.
+// Same idea as the NODE dashboard, plus a download funnel, real downloads and an AI visibility section.
 
 import { TRACKED_LINKS } from '../../lib/tracked-links.js';
 
@@ -101,6 +101,15 @@ async function otherSite(site, days, env) {
   return shell(`<iframe title="${site.name} stats" srcdoc="${esc(page)}" sandbox="allow-scripts allow-popups allow-top-navigation-by-user-activation" allow="clipboard-write" style="display:block;border:0;width:100%;height:calc(100vh - 47px)"></iframe>`);
 }
 
+// The public download page's releases (cached 10 minutes; [] if GitHub can't be read)
+async function releases() {
+  const url = 'https://api.github.com/repos/franferlopes/scndhand-releases/releases?per_page=20';
+  try {
+    const r = await fetch(url, { headers: { 'User-Agent': 'scndhand-stats', Accept: 'application/vnd.github+json' }, cf: { cacheTtl: 600, cacheEverything: true } });
+    return r.ok ? await r.json() : [];
+  } catch (e) { return []; }
+}
+
 export async function onRequestGet({ request, env }) {
   if (!authorised(request, env)) return unauthorized();
 
@@ -116,29 +125,31 @@ export async function onRequestGet({ request, env }) {
   // Every site_events query counts people only, not automated browsers from data centres.
   const qh = (sql, ...args) => q(sql.replace(/FROM site_events WHERE /g, `FROM site_events WHERE ${HUMAN} AND `), ...args);
   const NOT_SEEN = `COALESCE(label,'') NOT LIKE 'Seen: %'`;
+  const relP = releases();
 
   const [totals, botTotals, dailyPeople, dailyBots, pages, sources, tags, countries, cities, networks, devices,
-    visitsN, clicks, steps, botsBy, botPages, aiPages, scanners, events, dcRows] = await Promise.all([
+    visitsN, clicks, steps, botsBy, botPages, aiPages, scanners, events, dcRows, rel] = await Promise.all([
     qh(`SELECT COUNT(DISTINCT visitor) people, SUM(type='view') views, SUM(type='click' AND ${NOT_SEEN}) clicks FROM site_events WHERE created_at > ?`, since),
     q(`SELECT SUM(category NOT IN ('scanner','monitor')) bots, SUM(category='monitor') monitor, SUM(blocked) blocked, SUM(category='ai') ai FROM bot_hits WHERE created_at > ?`, since),
     qh(`SELECT substr(created_at,1,10) d, COUNT(DISTINCT visitor) people, SUM(type='view') views FROM site_events WHERE created_at > ? GROUP BY d`, since),
     q(`SELECT substr(created_at,1,10) d, COUNT(*) req, COUNT(DISTINCT bot) names, SUM(category='ai') ai, SUM(blocked) blocked FROM bot_hits WHERE created_at > ? AND category NOT IN ('scanner','monitor') GROUP BY d`, since),
     qh(`SELECT path, COUNT(*) views, COUNT(DISTINCT visitor) people FROM site_events WHERE type='view' AND created_at > ? GROUP BY path ORDER BY views DESC LIMIT 25`, since),
     qh(`SELECT COALESCE(referrer_host,'Direct / unknown') src, COUNT(DISTINCT visitor) people FROM site_events WHERE type='view' AND created_at > ? GROUP BY src ORDER BY people DESC LIMIT 20`, since),
-    qh(`SELECT campaign, COUNT(DISTINCT visitor) people, SUM(type='view') views, COUNT(DISTINCT CASE WHEN label LIKE 'Beta: joined%' THEN visitor END) joined FROM site_events WHERE campaign IS NOT NULL AND created_at > ? GROUP BY campaign ORDER BY people DESC LIMIT 30`, since),
+    qh(`SELECT campaign, COUNT(DISTINCT visitor) people, SUM(type='view') views, COUNT(DISTINCT CASE WHEN label LIKE 'Download: %' OR label LIKE 'Phone: link requested%' OR label LIKE 'Beta: joined%' THEN visitor END) joined FROM site_events WHERE campaign IS NOT NULL AND created_at > ? GROUP BY campaign ORDER BY people DESC LIMIT 30`, since),
     qh(`SELECT country, COUNT(DISTINCT visitor) people FROM site_events WHERE created_at > ? GROUP BY country ORDER BY people DESC LIMIT 25`, since),
     qh(`SELECT city, country, COUNT(DISTINCT visitor) people FROM site_events WHERE city IS NOT NULL AND created_at > ? GROUP BY city, country ORDER BY people DESC LIMIT 20`, since),
     qh(`SELECT network, COUNT(DISTINCT visitor) people FROM site_events WHERE network IS NOT NULL AND created_at > ? GROUP BY network ORDER BY people DESC LIMIT 15`, since),
     qh(`SELECT device, COUNT(DISTINCT visitor) people FROM site_events WHERE created_at > ? GROUP BY device ORDER BY people DESC`, since),
     qh(`SELECT visitor, MAX(visit_n) n FROM site_events WHERE type='view' AND created_at > ? GROUP BY visitor`, since),
     qh(`SELECT label, path, COUNT(*) n, COUNT(DISTINCT visitor) people FROM site_events WHERE type='click' AND ${NOT_SEEN} AND label NOT LIKE 'FAQ: %' AND created_at > ? GROUP BY label, path ORDER BY n DESC LIMIT 40`, since),
-    qh(`SELECT label, COUNT(DISTINCT visitor || substr(created_at,1,10)) people FROM site_events WHERE type='click' AND created_at > ? AND (label LIKE 'Seen: %' OR label LIKE 'Beta: %' OR label LIKE 'Download: %' OR label LIKE 'FAQ: %' OR label LIKE 'Language: %') GROUP BY label`, since),
+    qh(`SELECT label, COUNT(DISTINCT visitor || substr(created_at,1,10)) people FROM site_events WHERE type='click' AND created_at > ? AND (label LIKE 'Seen: %' OR label LIKE 'Beta: %' OR label LIKE 'Phone: %' OR label LIKE 'Download: %' OR label LIKE 'FAQ: %' OR label LIKE 'Language: %') GROUP BY label`, since),
     q(`SELECT bot, category, COUNT(*) req, MAX(created_at) last, MAX(network) network, MAX(country) country, SUM(blocked) blocked, COUNT(DISTINCT ip) ips FROM bot_hits WHERE category NOT IN ('scanner') AND created_at > ? GROUP BY bot, category ORDER BY req DESC LIMIT 60`, since),
     q(`SELECT path, COUNT(*) req, COUNT(DISTINCT bot) bots FROM bot_hits WHERE category NOT IN ('scanner','monitor') AND created_at > ? GROUP BY path ORDER BY req DESC LIMIT 20`, since),
     q(`SELECT bot, path, COUNT(*) req, MAX(created_at) last FROM bot_hits WHERE category='ai' AND created_at > ? GROUP BY bot, path ORDER BY req DESC LIMIT 400`, since),
     q(`SELECT path, COUNT(*) hits, MAX(country) country, MAX(network) network FROM bot_hits WHERE category='scanner' AND created_at > ? GROUP BY path ORDER BY hits DESC LIMIT 15`, since),
     qh(`SELECT created_at, type, path, label, visitor, device, country, referrer_host, campaign FROM site_events WHERE created_at > ? ORDER BY created_at DESC LIMIT 8000`, since),
     q(`SELECT network, COUNT(DISTINCT visitor) people, SUM(type='view') views FROM site_events WHERE network IS NOT NULL AND ${DC_SQL} AND created_at > ? GROUP BY network ORDER BY people DESC LIMIT 20`, since),
+    relP,
   ]);
   const dcPeople = dcRows.reduce((a, r) => a + r.people, 0);
 
@@ -169,17 +180,26 @@ export async function onRequestGet({ request, env }) {
     ['Saw Privacy', st['Seen: Privacy'] || 0],
     ['Saw Questions', st['Seen: Questions'] || 0],
     ['Reached the end', st['Seen: End of page'] || 0],
-    ['Opened the beta form', sum(/^Beta: open/)],
-    ['Pressed Request access', st['Beta: request access'] || 0],
-    ['Joined the beta', sum(/^Beta: joined/)],
+    ['Clicked Download', sum(/^Download: (Mac|Windows)/)],
+    ['On a phone: asked for the link', sum(/^Phone: link requested|^Beta: joined/)],
   ];
   const fmax = Math.max(1, funnel[0][1]);
   const funnelHtml = `<table class="funnel"><thead><tr><th>Step</th><th class="n">People</th><th></th></tr></thead><tbody>${funnel.map(([l, n]) =>
     `<tr><td>${l}</td><td class="n">${fmt(n)}</td><td class="bar"><i style="width:${Math.round((n / fmax) * 100)}%"></i></td></tr>`).join('')}</tbody></table>`;
-  const joinedAlone = st['Beta: joined · Alone'] || 0, joinedTeam = st['Beta: joined · Team'] || 0;
+  const joinedAlone = sum(/(Beta: joined|Phone: link requested) · Alone/), joinedTeam = sum(/(Beta: joined|Phone: link requested) · Team/);
   const faqRows = steps.filter((r) => r.label.startsWith('FAQ: ')).sort((a, b) => b.people - a.people).map((r) => [esc(r.label.slice(5)), fmt(r.people)]);
   const langRows = steps.filter((r) => r.label.startsWith('Seen: Language: ')).sort((a, b) => b.people - a.people).map((r) => [esc(r.label.slice(16)), fmt(r.people)]);
-  const dlRows = steps.filter((r) => r.label.startsWith('Download: ')).map((r) => [esc(r.label.slice(10)), fmt(r.people)]);
+  const dlRows = steps.filter((r) => r.label.startsWith('Download: ') && r.label !== 'Download: top button').map((r) => [esc(r.label.slice(10)), fmt(r.people)]);
+  // Real downloads, from the public download page (all time; GitHub counts every download)
+  const relRows = [], REL_NAMES = { 'ScndHand-mac.dmg': 'Mac installer', 'ScndHand-Setup.exe': 'Windows installer', 'ScndHand-update-mac.zip': 'Mac update' };
+  let dlTotal = { mac: 0, win: 0, upd: 0 };
+  for (const r of rel) {
+    const a = Object.fromEntries((r.assets || []).map((x) => [x.name, x.download_count]));
+    const win = (a['ScndHand-Setup.exe'] || 0) + Object.entries(a).filter(([n]) => /^ScndHand-Setup-.*\.exe$/.test(n)).reduce((x, [, c]) => x + c, 0);
+    const mac = a['ScndHand-mac.dmg'] || 0, upd = a['ScndHand-update-mac.zip'] || 0;
+    dlTotal.mac += mac; dlTotal.win += win; dlTotal.upd += upd;
+    relRows.push([esc(r.tag_name), fmt(mac), fmt(win), fmt(upd), esc((r.published_at || '').slice(0, 10))]);
+  }
 
   // ---- AI visibility
   const aiVisits = events.filter((e) => e.type === 'view' && ((e.referrer_host && AI_HOSTS.test(e.referrer_host)) || (e.campaign && AI_TAGS.test(e.campaign))));
@@ -238,7 +258,7 @@ export async function onRequestGet({ request, env }) {
   const knownTags = new Set(TRACKED_LINKS.map((l) => l.tag));
   const allLinks = [...TRACKED_LINKS.map((l) => ({ ...l, ...(byTag[l.tag] || {}) })),
     ...tags.filter((r) => !knownTags.has(r.campaign)).map((r) => ({ ...r, tag: r.campaign, where: 'Other', what: r.campaign, url: '' }))];
-  const linksTable = table(['Where', 'Link', 'People', 'Page views', 'Joined beta', ''], allLinks.map((l, i) => [
+  const linksTable = table(['Where', 'Link', 'People', 'Page views', 'Downloaded', ''], allLinks.map((l, i) => [
     i && allLinks[i - 1].where === l.where ? '' : esc(l.where), esc(l.what) + (l.url ? ` <span class="muted small">?from=${esc(l.tag)}</span>` : ''),
     fmt(l.people), fmt(l.views), fmt(l.joined),
     l.url ? `<button type="button" class="copy" data-copy="${esc(l.url)}" title="${esc(l.url)}">Copy</button>` : '']), 'Nothing yet in this period.', 2);
@@ -274,7 +294,7 @@ ${siteBar('scndhand', days)}<div class="wrap">
  <div class="kpi"><b>${fmt(first + unknown)}</b><span>New people</span></div>
  <div class="kpi"><b>${fmt(returning)}</b><span>Came back</span></div>
  <div class="kpi"><b>${fmt(T.views)}</b><span>Page views</span></div>
- <div class="kpi"><b>${fmt(sum(/^Beta: joined/))}</b><span>Joined the beta</span></div>
+ <div class="kpi"><b>${fmt(dlTotal.mac + dlTotal.win)}</b><span>Downloads (all time)</span></div>
  <div class="kpi"><b>${fmt(aiVisits.length ? new Set(aiVisits.map((e) => e.visitor)).size : 0)}</b><span>People sent by AI</span></div>
  <div class="kpi"><b>${fmt(B.ai)}</b><span>AI bot reads</span></div>
  <div class="kpi"><b>${fmt(B.bots)}</b><span>Bot requests</span></div>
@@ -285,10 +305,12 @@ ${dcPeople ? `<p class="muted small" style="margin-top:10px">Not counted above: 
 
 <h2>Traffic per day</h2><p class="lead">Black: people. Grey: bots. Hover a day (or tap it on a phone) for the numbers. Times are UTC.</p>${chart}${monitorNote}
 
-<h2>Beta funnel</h2><p class="lead">How far people get, counted once per person per day.${joinedAlone + joinedTeam ? ` Of those who joined: ${fmt(joinedAlone)} working alone, ${fmt(joinedTeam)} with a team.` : ''}</p>${funnelHtml}
+<h2>Download funnel</h2><p class="lead">How far people get, counted once per person per day.${joinedAlone + joinedTeam ? ` Of those who asked for the link on a phone: ${fmt(joinedAlone)} working alone, ${fmt(joinedTeam)} with a team.` : ''}</p>${funnelHtml}
+<h2>Downloads</h2><p class="lead">Real downloads from the public download page, all time (they include our own tests). Mac updates are the app updating itself.</p>
+${table(['Version', 'Mac installer', 'Windows installer', 'Mac updates', 'Released'], relRows, rel.length ? 'No downloads yet.' : 'Could not read the download page just now.', 1)}
 <div class="grid2">
  <div><h2>Questions opened</h2><p class="lead">Which FAQ answers people read: what they want to know before trying.</p>${table(['Question', 'People'], faqRows)}</div>
- <div><h2>Downloads and language</h2><p class="lead">Which computer people asked for, and the language their computer is set to (the site follows it: Spanish, Portuguese or French, otherwise English).</p>${table(['Download', 'People'], dlRows, 'No download clicks yet.')}${table(['Computer language', 'People'], langRows, 'No visits yet.')}</div>
+ <div><h2>Download clicks and language</h2><p class="lead">Which download people clicked on the site, and the language their computer is set to (the site follows it: Spanish, Portuguese or French, otherwise English).</p>${table(['Download', 'People'], dlRows, 'No download clicks yet.')}${table(['Computer language', 'People'], langRows, 'No visits yet.')}</div>
 </div>
 
 <h2>AI assistants</h2><p class="lead">Is ScndHand showing up in AI answers? Left: people who clicked through from an AI assistant (by the site that sent them, or ChatGPT's own link tag). Right: AI tools reading the site, live because someone just asked about it, or crawling to learn and index it.</p>
@@ -304,7 +326,7 @@ ${table(['Most common routes', 'Visits', 'Clicks'], routeRows)}
  <div><h2>Devices</h2>${table(['Device', 'People'], devices.map((r) => [esc(r.device || 'unknown'), `${fmt(r.people)} · ${Math.round((r.people / devTotal) * 100)}%`]))}</div>
 </div>
 
-<h2>Links by place</h2><p class="lead">Use a different link in each place you share ScndHand, and see which place brings people and beta sign-ups. Copy a link below, or make a new one.</p>
+<h2>Links by place</h2><p class="lead">Use a different link in each place you share ScndHand, and see which place brings people and downloads. Copy a link below, or make a new one.</p>
 <p class="maker"><input id="tag-name" placeholder="name, e.g. linkedin-launch-post"><button type="button" id="tag-copy">Copy link</button><small id="tag-out"></small></p>
 ${linksTable}
 <h2>New vs returning</h2><p class="lead">Each browser keeps an anonymous count of the days it has visited (no ID). "New people" counts each person once, on their first day; someone who comes back is counted under "Came back", not as new again. Returning: ${fmt(returning)}${known ? ` (${Math.round((returning / known) * 100)}%)` : ''}.</p>

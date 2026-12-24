@@ -33,7 +33,8 @@
     var el = ev.target.closest && ev.target.closest('[data-track], a[href], button, summary');
     if (!el) return;
     var label = el.getAttribute('data-track') || el.getAttribute('aria-label') ||
-      (el.textContent || '').replace(/\s+/g, ' ').trim() || el.getAttribute('title') || '';
+      (el.textContent || '').replace(/\s+/g, ' ').trim() || el.getAttribute('title') ||
+      ((el.querySelector && el.querySelector('img[alt]')) || {}).alt || el.getAttribute('href') || el.tagName.toLowerCase();
     if (el.tagName === 'SUMMARY') label = 'FAQ: ' + label;
     if (el.hasAttribute('data-l')) label = 'Language: ' + el.getAttribute('data-l').toUpperCase();
     send({ t: 'click', l: label.slice(0, 120), h: el.getAttribute('href') || '' });
