@@ -33,3 +33,21 @@ CREATE TABLE IF NOT EXISTS bot_hits (
   network TEXT
 );
 CREATE INDEX IF NOT EXISTS bot_hits_created ON bot_hits (created_at);
+
+-- App usage, only from people who said yes in the app (Settings → Features). Anonymous: a
+-- random install code (not tied to a name or email), app version, system and what was used.
+-- Never call content, names, emails, titles or IP addresses.
+CREATE TABLE IF NOT EXISTS app_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ','now')),
+  install TEXT NOT NULL,
+  version TEXT,
+  os TEXT,
+  lang TEXT,
+  event TEXT NOT NULL,
+  detail TEXT,
+  value REAL,
+  country TEXT
+);
+CREATE INDEX IF NOT EXISTS app_events_created ON app_events (created_at);
+CREATE INDEX IF NOT EXISTS app_events_install ON app_events (install, created_at);

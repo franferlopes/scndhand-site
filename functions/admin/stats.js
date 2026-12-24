@@ -128,7 +128,7 @@ export async function onRequestGet({ request, env }) {
   const relP = releases();
 
   const [totals, botTotals, dailyPeople, dailyBots, pages, sources, tags, countries, cities, networks, devices,
-    visitsN, clicks, steps, botsBy, botPages, aiPages, scanners, events, dcRows, rel] = await Promise.all([
+    visitsN, clicks, steps, botsBy, botPages, aiPages, scanners, events, dcRows, rel, appEv] = await Promise.all([
     qh(`SELECT COUNT(DISTINCT visitor) people, SUM(type='view') views, SUM(type='click' AND ${NOT_SEEN}) clicks FROM site_events WHERE created_at > ?`, since),
     q(`SELECT SUM(category NOT IN ('scanner','monitor')) bots, SUM(category='monitor') monitor, SUM(blocked) blocked, SUM(category='ai') ai FROM bot_hits WHERE created_at > ?`, since),
     qh(`SELECT substr(created_at,1,10) d, COUNT(DISTINCT visitor) people, SUM(type='view') views FROM site_events WHERE created_at > ? GROUP BY d`, since),
@@ -150,6 +150,7 @@ export async function onRequestGet({ request, env }) {
     qh(`SELECT created_at, type, path, label, visitor, device, country, referrer_host, campaign FROM site_events WHERE created_at > ? ORDER BY created_at DESC LIMIT 8000`, since),
     q(`SELECT network, COUNT(DISTINCT visitor) people, SUM(type='view') views FROM site_events WHERE network IS NOT NULL AND ${DC_SQL} AND created_at > ? GROUP BY network ORDER BY people DESC LIMIT 20`, since),
     relP,
+    q(`SELECT event, detail, version, os, install, value, created_at FROM app_events WHERE created_at > ? ORDER BY created_at DESC LIMIT 5000`, since).catch(() => []),
   ]);
   const dcPeople = dcRows.reduce((a, r) => a + r.people, 0);
 
@@ -200,6 +201,38 @@ export async function onRequestGet({ request, env }) {
     dlTotal.mac += mac; dlTotal.win += win; dlTotal.upd += upd;
     relRows.push([esc(r.tag_name), fmt(mac), fmt(win), fmt(upd), esc((r.published_at || '').slice(0, 10))]);
   }
+
+  // ---- the app (opt-in anonymous usage)
+  const A = { installs: new Set(), mac: new Set(), win: new Set(), ver: new Map(), conn: new Map(), err: new Map(), cards: { shown: 0, record: 0, dismiss: 0, never: 0 }, cardApps: new Map(),
+    recs: 0, recKinds: new Map(), tr: [], features: new Map() };
+  for (const e of appEv) {
+    A.installs.add(e.install);
+    if ((e.os || '').startsWith('mac')) A.mac.add(e.install); else if ((e.os || '').startsWith('win')) A.win.add(e.install);
+    if (!A.ver.has(e.version)) A.ver.set(e.version, new Set()); A.ver.get(e.version).add(e.install);
+    const bump = (m, k) => m.set(k, (m.get(k) || 0) + 1);
+    if (e.event === 'rec_start') { A.recs++; bump(A.recKinds, e.detail || '?'); }
+    else if (e.event === 'transcribed' && e.value) A.tr.push(e.value);
+    else if (e.event === 'connect') bump(A.conn, e.detail || '?');
+    else if (e.event === 'error') bump(A.err, e.detail || '?');
+    else if (e.event === 'feature') bump(A.features, e.detail || '?');
+    else if (e.event.startsWith('card_')) { A.cards[e.event.slice(5)] = (A.cards[e.event.slice(5)] || 0) + 1; if (e.event === 'card_shown') bump(A.cardApps, e.detail || '?'); }
+  }
+  const trMed = A.tr.length ? A.tr.slice().sort((a, b) => a - b)[Math.floor(A.tr.length / 2)] : 0;
+  const mapRows = (m, n = 12) => [...m].sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, v]) => [esc(k), fmt(v)]);
+  const appHtml = A.installs.size ? `<div class="kpis">
+ <div class="kpi"><b>${fmt(A.installs.size)}</b><span>Apps in use (${fmt(A.mac.size)} Mac, ${fmt(A.win.size)} Windows)</span></div>
+ <div class="kpi"><b>${fmt(A.recs)}</b><span>Recordings started</span></div>
+ <div class="kpi"><b>${A.tr.length ? Math.round(trMed) + ' s' : '–'}</b><span>Typical transcription time</span></div>
+ <div class="kpi"><b>${A.cards.shown ? Math.round((A.cards.record / A.cards.shown) * 100) + '%' : '–'}</b><span>Call card → Record (${fmt(A.cards.record)} of ${fmt(A.cards.shown)})</span></div>
+</div>
+<div class="grid2">
+ <div>${table(['How recordings start', 'Times'], mapRows(A.recKinds), 'No recordings yet.')}${table(['Call card shown in', 'Times'], mapRows(A.cardApps), 'The call card has not shown yet.')}</div>
+ <div>${table(['Connected', 'Times'], mapRows(A.conn), 'No connections yet.')}${table(['Errors', 'Times'], mapRows(A.err), 'No errors. 🎉')}</div>
+</div>
+<div class="grid2">
+ <div>${table(['Version', 'Apps'], [...A.ver].sort((a, b) => String(b[0]).localeCompare(String(a[0]))).map(([k, v]) => [esc(k || '?'), fmt(v.size)]))}</div>
+ <div>${table(['Settings changed', 'Times'], mapRows(A.features), 'No settings changed yet.')}</div>
+</div>` : '<p class="empty">Nobody has turned on anonymous usage data yet, or nobody has used the app in this period.</p>';
 
   // ---- AI visibility
   const aiVisits = events.filter((e) => e.type === 'view' && ((e.referrer_host && AI_HOSTS.test(e.referrer_host)) || (e.campaign && AI_TAGS.test(e.campaign))));
@@ -312,6 +345,8 @@ ${table(['Version', 'Mac installer', 'Windows installer', 'Mac updates', 'Releas
  <div><h2>Questions opened</h2><p class="lead">Which FAQ answers people read: what they want to know before trying.</p>${table(['Question', 'People'], faqRows)}</div>
  <div><h2>Download clicks and language</h2><p class="lead">Which download people clicked on the site, and the language their computer is set to (the site follows it: Spanish, Portuguese or French, otherwise English).</p>${table(['Download', 'People'], dlRows, 'No download clicks yet.')}${table(['Computer language', 'People'], langRows, 'No visits yet.')}</div>
 </div>
+
+<h2>The app</h2><p class="lead">From people who said yes to anonymous usage data in the app: which features they use, how long transcription takes and what breaks. Never call content, names or emails.</p>${appHtml}
 
 <h2>AI assistants</h2><p class="lead">Is ScndHand showing up in AI answers? Left: people who clicked through from an AI assistant (by the site that sent them, or ChatGPT's own link tag). Right: AI tools reading the site, live because someone just asked about it, or crawling to learn and index it.</p>
 <div class="grid2"><div>${table(['Sent by', 'Landed on', 'People'], aiRefRows, 'Nobody has arrived from an AI assistant in this period yet.', 2)}</div><div>${table(['Live: someone asked an AI', 'Reads', 'Last'], aiLiveRows, 'No live AI reads yet.')}${table(['Crawlers: learning and indexing', 'Reads', 'Last'], aiCrawlRows, 'No AI crawler reads yet.')}</div></div>
