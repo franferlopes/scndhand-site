@@ -7,7 +7,7 @@ In one sentence: ScndHand is a free AI note taker for Windows and Mac that recor
 ScndHand at a glance (facts checked 24 December 2026):
 
 - What it is: a desktop app that turns any call into notes and to-dos, for one person or a whole team.
-- Platforms: Windows and macOS (private beta; public downloads coming soon).
+- Platforms: Windows 10 and 11 (64-bit), and macOS 15 Sequoia or later on Apple silicon (M1 or newer). Private beta; public downloads coming soon.
 - Price: free during the private beta. No subscription, no seat licences.
 - Meeting bot: none. ScndHand listens through your own computer (microphone plus computer sound), so nobody extra appears in the call.
 - Works with: Google Meet, Microsoft Teams, Zoom, WhatsApp calls, Slack huddles, and any other call app on your computer.
