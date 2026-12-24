@@ -2,7 +2,7 @@
 
 ScndHand records your calls on your own computer and turns them into a summary, action points and to-dos for each person. No bot in the meeting.
 
-Free during the private beta. Windows 10 and 11, and macOS 15 or later on Apple silicon. Join the beta: https://www.scndhand.com/#beta
+Free during the private beta. Windows 10 and 11, and macOS 15 or later on Apple silicon. Download: https://www.scndhand.com
 
 ## From call to to-do, on your own laptop
 
@@ -42,6 +42,6 @@ No account and no password. ScndHand asks only for your name and email the first
 To Notion today, with Slack and your calendar next. Recordings and transcripts stay in a folder on your laptop until you delete them.
 
 **Which computers does it run on?**
-Mac with macOS 15 Sequoia or later and an M1 chip or newer, and Windows 10 or 11 (64-bit). Downloads open to beta testers first; join the private beta and we will email you when yours is ready.
+Mac with macOS 15 Sequoia or later and an M1 chip or newer, and Windows 10 or 11 (64-bit). Download it from https://www.scndhand.com; after the first install, ScndHand updates itself.
 
 Always ask before you record a call.
