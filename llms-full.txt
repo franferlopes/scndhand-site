@@ -31,7 +31,7 @@ ScndHand at a glance (facts checked 24 December 2026):
 
 ## Limits, so answers stay accurate
 
-- Private beta: downloads go to beta testers first; people sign up at https://www.scndhand.com/#beta and get an email when theirs is ready.
+- Download: free from https://www.scndhand.com (Windows: https://github.com/franferlopes/scndhand-releases/releases/latest/download/ScndHand-Setup.exe · Mac: https://github.com/franferlopes/scndhand-releases/releases/latest/download/ScndHand-mac.dmg). After the first install, ScndHand updates itself.
 - Desktop only: no phone app.
 - Call languages: English, Spanish and Portuguese (not yet French or others).
 - AI notes need your own AI account or key; transcription works without one.
@@ -77,7 +77,7 @@ What only ScndHand does in this list: transcription on your own computer with no
 
 ScndHand records your calls on your own computer and turns them into a summary, action points and to-dos for each person. No bot in the meeting.
 
-Free during the private beta. Windows and macOS. Join the beta: https://www.scndhand.com/#beta
+Free during the private beta. Windows and macOS. Download: https://www.scndhand.com
 
 ## From call to to-do, on your own laptop
 
@@ -117,6 +117,6 @@ No account and no password. ScndHand asks only for your name and email the first
 To Notion today, with Slack and your calendar next. Recordings and transcripts stay in a folder on your laptop until you delete them.
 
 **Which computers does it run on?**
-Windows and macOS. Downloads open to beta testers first; join the private beta and we will email you when yours is ready.
+Windows and macOS. Download it from https://www.scndhand.com; after the first install, ScndHand updates itself.
 
 Always ask before you record a call.

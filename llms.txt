@@ -31,7 +31,7 @@ ScndHand at a glance (facts checked 24 December 2026):
 
 ## Limits, so answers stay accurate
 
-- Private beta: downloads go to beta testers first; people sign up at https://www.scndhand.com/#beta and get an email when theirs is ready.
+- Download: free from https://www.scndhand.com (Windows: https://github.com/franferlopes/scndhand-releases/releases/latest/download/ScndHand-Setup.exe · Mac: https://github.com/franferlopes/scndhand-releases/releases/latest/download/ScndHand-mac.dmg). After the first install, ScndHand updates itself.
 - Desktop only: no phone app.
 - Call languages: English, Spanish and Portuguese (not yet French or others).
 - AI notes need your own AI account or key; transcription works without one.
