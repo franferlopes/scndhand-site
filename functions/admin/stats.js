@@ -1,6 +1,8 @@
 // /admin/stats: ScndHand site dashboard. Protected by STATS_PASSWORD (any username).
 // Same idea as the NODE dashboard, plus a beta funnel and an AI visibility section.
 
+import { TRACKED_LINKS } from '../../lib/tracked-links.js';
+
 const AI_HOSTS = /(^|\.)(chatgpt\.com|chat\.openai\.com|perplexity\.ai|claude\.ai|gemini\.google\.com|bard\.google\.com|copilot\.microsoft\.com|you\.com|phind\.com|meta\.ai|chat\.mistral\.ai|deepseek\.com|grok\.com|duck\.ai)$/;
 const AI_TAGS = /^(chatgpt|openai|perplexity|claude|gemini|copilot)/;
 
@@ -28,10 +30,10 @@ function authorised(request, env) {
   } catch { return false; }
 }
 
-function table(head, rows, empty = 'Nothing yet in this period.') {
+function table(head, rows, empty = 'Nothing yet in this period.', left = 1) {
   if (!rows.length) return `<p class="empty">${empty}</p>`;
-  return `<table><thead><tr>${head.map((h, i) => `<th${i ? ' class="n"' : ''}>${h}</th>`).join('')}</tr></thead><tbody>${
-    rows.map((r) => `<tr>${r.map((c, i) => `<td${i ? ' class="n"' : ''}>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  return `<table><thead><tr>${head.map((h, i) => `<th${i >= left ? ' class="n"' : ''}>${h}</th>`).join('')}</tr></thead><tbody>${
+    rows.map((r) => `<tr>${r.map((c, i) => `<td${i >= left ? ' class="n"' : ''}>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
 }
 
 function sessions(events) {
@@ -58,12 +60,47 @@ const ago = (iso) => {
   const d = Math.round(h / 24); return d === 1 ? 'yesterday' : `${d} days ago`;
 };
 
+// ---- One dashboard, several sites. Add a site here: its own dashboard is fetched with its
+// password (a Cloudflare secret) and shown under its tab, so each site keeps all its sections.
+const SITES = [
+  { id: 'scndhand', name: 'ScndHand' },
+  { id: 'node', name: 'NODE', url: 'https://www.nodeengineering.club/admin/stats', secret: 'NODE_STATS_PASSWORD', origin: 'https://www.nodeengineering.club/' },
+];
+const HUB = 'https://www.scndhand.com/admin/stats';
+
+function siteBar(current, days) {
+  return `<nav class="hubbar" style="position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:6px;padding:10px 16px;background:#111;font:500 13px/1 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif">
+<span style="color:#888;margin-right:8px">Site stats</span>${SITES.map((s) => `<a href="${HUB}?site=${s.id}&days=${days}" style="padding:7px 14px;border-radius:99px;text-decoration:none;${s.id === current ? 'background:#fff;color:#111' : 'color:#ddd;border:1px solid #333'}">${s.name}</a>`).join('')}</nav>`;
+}
+
+async function otherSite(site, days, env) {
+  const pw = String(env[site.secret] || '').replace(/[\r\n]+$/, '');
+  const shell = (body) => `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>${site.name} · Site stats</title><style>html,body{margin:0;height:100%;background:#fafaf8}</style></head><body>${siteBar(site.id, days)}${body}</body></html>`;
+  const msg = (t) => shell(`<p style="font:15px/1.5 -apple-system,sans-serif;max-width:640px;margin:48px auto;padding:0 24px">${t}</p>`);
+  if (!pw) return msg(`${site.name}'s stats password isn't saved here yet.`);
+  let r;
+  try {
+    r = await fetch(`${site.url}?days=${days}`, { headers: { authorization: 'Basic ' + btoa('hub:' + pw), 'user-agent': 'Mozilla/5.0 (compatible; ScndHand stats hub)' }, redirect: 'manual' });
+  } catch { return msg(`Couldn't reach ${site.name}'s site just now. Try again in a minute.`); }
+  if (r.status === 401) return msg(`${site.name} refused the saved password. It may have changed: save it again.`);
+  if (!r.ok) return msg(`${site.name}'s dashboard answered with an error (${r.status}).`);
+  let page = await r.text();
+  // Its own links keep working (base = its site); its period buttons stay inside this dashboard.
+  page = page.replace(/<head([^>]*)>/i, `<head$1><base href="${site.origin}" target="_top">`)
+    .replace(/href="\?days=/g, `href="${HUB}?site=${site.id}&amp;days=`);
+  return shell(`<iframe title="${site.name} stats" srcdoc="${esc(page)}" sandbox="allow-scripts allow-popups allow-top-navigation-by-user-activation" allow="clipboard-write" style="display:block;border:0;width:100%;height:calc(100vh - 47px)"></iframe>`);
+}
+
 export async function onRequestGet({ request, env }) {
   if (!authorised(request, env)) return unauthorized();
-  if (!env.DB) return new Response('Database not connected (DB binding missing).', { status: 500 });
 
   const url = new URL(request.url);
   const days = [7, 30, 90, 365].includes(+url.searchParams.get('days')) ? +url.searchParams.get('days') : 30;
+  const site = SITES.find((s) => s.id === url.searchParams.get('site')) || SITES[0];
+  if (site.url) {
+    return new Response(await otherSite(site, days, env), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' } });
+  }
+  if (!env.DB) return new Response('Database not connected (DB binding missing).', { status: 500 });
   const since = new Date(Date.now() - days * 86400e3).toISOString().slice(0, 19) + 'Z';
   const q = (sql, ...args) => env.DB.prepare(sql).bind(...args).all().then((r) => r.results || []);
   const NOT_SEEN = `COALESCE(label,'') NOT LIKE 'Seen: %'`;
@@ -76,7 +113,7 @@ export async function onRequestGet({ request, env }) {
     q(`SELECT substr(created_at,1,10) d, COUNT(*) req, COUNT(DISTINCT bot) names, SUM(category='ai') ai, SUM(blocked) blocked FROM bot_hits WHERE created_at > ? AND category NOT IN ('scanner','monitor') GROUP BY d`, since),
     q(`SELECT path, COUNT(*) views, COUNT(DISTINCT visitor) people FROM site_events WHERE type='view' AND created_at > ? GROUP BY path ORDER BY views DESC LIMIT 25`, since),
     q(`SELECT COALESCE(referrer_host,'Direct / unknown') src, COUNT(DISTINCT visitor) people FROM site_events WHERE type='view' AND created_at > ? GROUP BY src ORDER BY people DESC LIMIT 20`, since),
-    q(`SELECT campaign, COUNT(DISTINCT visitor) people, SUM(type='view') views FROM site_events WHERE campaign IS NOT NULL AND created_at > ? GROUP BY campaign ORDER BY people DESC LIMIT 30`, since),
+    q(`SELECT campaign, COUNT(DISTINCT visitor) people, SUM(type='view') views, COUNT(DISTINCT CASE WHEN label LIKE 'Beta: joined%' THEN visitor END) joined FROM site_events WHERE campaign IS NOT NULL AND created_at > ? GROUP BY campaign ORDER BY people DESC LIMIT 30`, since),
     q(`SELECT country, COUNT(DISTINCT visitor) people FROM site_events WHERE created_at > ? GROUP BY country ORDER BY people DESC LIMIT 25`, since),
     q(`SELECT city, country, COUNT(DISTINCT visitor) people FROM site_events WHERE city IS NOT NULL AND created_at > ? GROUP BY city, country ORDER BY people DESC LIMIT 20`, since),
     q(`SELECT network, COUNT(DISTINCT visitor) people FROM site_events WHERE network IS NOT NULL AND created_at > ? GROUP BY network ORDER BY people DESC LIMIT 15`, since),
@@ -168,15 +205,23 @@ export async function onRequestGet({ request, env }) {
   const returning = two + four, known = first + returning;
 
   const monitorNote = B.monitor ? `<p class="muted small">Uptime checks are counted apart: ${fmt(B.monitor)} pings in this period.</p>` : '';
-  const periodLinks = [7, 30, 90, 365].map((d) => `<a href="?days=${d}"${d === days ? ' class="on"' : ''}>${d === 365 ? '1 year' : d + ' days'}</a>`).join('');
+  const periodLinks = [7, 30, 90, 365].map((d) => `<a href="?site=scndhand&days=${d}"${d === days ? ' class="on"' : ''}>${d === 365 ? '1 year' : d + ' days'}</a>`).join('');
   const devTotal = devices.reduce((a, r) => a + r.people, 0) || 1;
 
+  const byTag = Object.fromEntries(tags.map((r) => [r.campaign, r]));
+  const knownTags = new Set(TRACKED_LINKS.map((l) => l.tag));
+  const allLinks = [...TRACKED_LINKS.map((l) => ({ ...l, ...(byTag[l.tag] || {}) })),
+    ...tags.filter((r) => !knownTags.has(r.campaign)).map((r) => ({ ...r, tag: r.campaign, where: 'Other', what: r.campaign, url: '' }))];
+  const linksTable = table(['Where', 'Link', 'People', 'Page views', 'Joined beta', ''], allLinks.map((l, i) => [
+    i && allLinks[i - 1].where === l.where ? '' : esc(l.where), esc(l.what) + (l.url ? ` <span class="muted small">?from=${esc(l.tag)}</span>` : ''),
+    fmt(l.people), fmt(l.views), fmt(l.joined),
+    l.url ? `<button type="button" class="copy" data-copy="${esc(l.url)}" title="${esc(l.url)}">Copy</button>` : '']), 'Nothing yet in this period.', 2);
   const html = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><title>ScndHand · Site stats</title>
 <link rel="icon" href="/assets/favicon.png">
 <style>
 :root{--ink:#111;--muted:#777;--faint:#cfcfcb;--line:#e8e8e4}
-*{box-sizing:border-box;margin:0}body{font-family:'Inter Tight',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:var(--ink);background:#fafaf8;padding:40px 24px 80px;max-width:1100px;margin:0 auto;font-size:14px}
+*{box-sizing:border-box;margin:0}body{font-family:'Inter Tight',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:var(--ink);background:#fafaf8;font-size:14px}.wrap{padding:40px 24px 80px;max-width:1100px;margin:0 auto}
 h1{font-size:34px;letter-spacing:-.04em;font-weight:600}h2{font-size:20px;letter-spacing:-.03em;font-weight:600;margin:48px 0 6px}
 .lead{color:var(--muted);margin-bottom:14px;max-width:720px;line-height:1.5}.muted{color:var(--muted)}.small{font-size:12px}
 .periods{margin:14px 0 24px;display:flex;gap:6px}.periods a{padding:6px 12px;border:1px solid var(--line);border-radius:99px;color:var(--ink);text-decoration:none}.periods a.on{background:var(--ink);color:#fff;border-color:var(--ink)}
@@ -193,8 +238,10 @@ table{width:100%;border-collapse:collapse;margin-top:10px;background:#fff;border
 code{font-family:ui-monospace,Menlo,monospace;font-size:12px;background:#f0f0ec;padding:1px 5px;border-radius:4px}
 .visit{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-top:8px;line-height:1.7}
 .next{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-top:8px}.next div{margin-top:6px;display:flex;flex-wrap:wrap;gap:6px}.next div span{background:#f0f0ec;border-radius:99px;padding:2px 10px;font-size:12px}
+.maker{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}.maker input{flex:1;min-width:220px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font:inherit}.maker button,button.copy{padding:6px 12px;border:1px solid var(--line);border-radius:8px;background:#fff;font:inherit;cursor:pointer}.maker small{flex-basis:100%;color:var(--muted)}
 .empty{color:var(--muted);margin-top:10px}.foot{margin-top:56px;color:var(--muted);font-size:12px;line-height:1.6}
 </style></head><body>
+${siteBar('scndhand', days)}<div class="wrap">
 <h1>Site stats</h1><p class="muted"><a href="/" style="color:inherit">← Back to site</a></p>
 <div class="periods">${periodLinks}</div>
 <div class="kpis">
@@ -224,16 +271,18 @@ ${table(['Most common routes', 'Visits', 'Clicks'], routeRows)}
 
 <div class="grid2">
  <div><h2>Where people came from</h2>${table(['Source', 'People'], sources.map((r) => [esc(r.src), fmt(r.people)]))}</div>
- <div><h2>Tagged links</h2><p class="lead">Add <code>?from=name</code> to any link you share, e.g. <code>scndhand.com/?from=linkedin-launch</code>.</p>${table(['Link', 'People', 'Page views'], tags.map((r) => [esc(r.campaign), fmt(r.people), fmt(r.views)]), 'No tagged links used yet.')}</div>
+ <div><h2>Devices</h2>${table(['Device', 'People'], devices.map((r) => [esc(r.device || 'unknown'), `${fmt(r.people)} · ${Math.round((r.people / devTotal) * 100)}%`]))}</div>
 </div>
 
+<h2>Links by place</h2><p class="lead">Use a different link in each place you share ScndHand, and see which place brings people and beta sign-ups. Copy a link below, or make a new one.</p>
+<p class="maker"><input id="tag-name" placeholder="name, e.g. linkedin-launch-post"><button type="button" id="tag-copy">Copy link</button><small id="tag-out"></small></p>
+${linksTable}
 <h2>New vs returning</h2><p class="lead">From an anonymous visit count kept in each visitor's browser (no ID). Returning: ${fmt(returning)}${known ? ` (${Math.round((returning / known) * 100)}%)` : ''}.</p>
 ${table(['How often they have visited', 'People'], [['First visit', fmt(first)], ['2 to 3 visits', fmt(two)], ['4 or more', fmt(four)], ['Unknown', fmt(unknown)]])}
 
 <div class="grid2">
  <div><h2>Clicks</h2>${table(['What was clicked', 'Page', 'Clicks', 'People'], clicks.map((r) => [esc(r.label), `<code>${esc(r.path)}</code>`, fmt(r.n), fmt(r.people)]))}</div>
- <div><h2>Top pages</h2>${table(['Page', 'Views', 'People'], pages.map((r) => [`<code>${esc(r.path)}</code>`, fmt(r.views), fmt(r.people)]))}
-  <h2>Devices</h2>${table(['Device', 'People'], devices.map((r) => [esc(r.device || 'unknown'), `${fmt(r.people)} · ${Math.round((r.people / devTotal) * 100)}%`]))}</div>
+ <div><h2>Top pages</h2>${table(['Page', 'Views', 'People'], pages.map((r) => [`<code>${esc(r.path)}</code>`, fmt(r.views), fmt(r.people)]))}</div>
 </div>
 
 <div class="grid2">
@@ -250,6 +299,16 @@ ${table(['Bot', 'Kind', 'Network', 'Requests', 'Last seen'], botsBy.map((r) => [
 </div>
 
 <p class="foot">First-party stats stored in ScndHand's own Cloudflare D1 database. No cookies. People are counted once per day from a code that resets daily; their IP addresses are never stored. Full IP kept for bots only. Location and network from Cloudflare.</p>
-</body></html>`;
+<script>
+(function(){var n=document.getElementById('tag-name'),o=document.getElementById('tag-out');
+function slug(){return n.value.toLowerCase().trim().replace(/[^a-z0-9._-]+/g,'-').replace(/^-+|-+$/g,'');}
+function link(){return slug()?'https://www.scndhand.com/?from='+slug():'';}
+n.oninput=function(){o.textContent=link();};
+function copy(t,done){navigator.clipboard.writeText(t).then(done,function(){o.textContent=t;});}
+document.getElementById('tag-copy').onclick=function(){if(!link()){o.textContent='Give the link a name first.';return;}copy(link(),function(){o.textContent='Copied: '+link();});};
+document.addEventListener('click',function(e){var b=e.target.closest('[data-copy]');if(!b)return;copy(b.dataset.copy,function(){b.textContent='Copied';setTimeout(function(){b.textContent='Copy';},1500);});});
+})();
+</script>
+</div></body></html>`;
   return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' } });
 }
