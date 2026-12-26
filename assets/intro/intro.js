@@ -7,15 +7,18 @@ import * as THREE from "./three.module.min.js?v=170";
 import { PIECES, PIECE_W, ADVANCE } from "./glyphs.js?v=2";
 
 const root = document.documentElement;
-const END = +new URLSearchParams(location.search).get("end") || 1;   // 1 words in place · 2 type, then grow · 3 smaller zoom
+const END = +new URLSearchParams(location.search).get("end") || 3;   // 1 words in place · 2 type, then grow · 3 smaller zoom
 let h1Html = null;
-const done = () => { const hh = document.querySelector(".hero h1"); if (hh && h1Html !== null) { hh.innerHTML = h1Html; hh.removeAttribute("style"); } root.classList.remove("intro-on", "intro-run", "intro-leave", "intro-out"); document.getElementById("intro")?.remove(); const l = document.querySelector(".brand img"); if (l) l.style.opacity = ""; };
+const done = () => { const hh = document.querySelector(".hero h1"); if (hh && h1Html !== null) { hh.innerHTML = h1Html; hh.removeAttribute("style"); } root.classList.remove("intro-on", "intro-run", "intro-leave", "intro-out", "intro-sub"); document.getElementById("intro")?.remove(); const l = document.querySelector(".brand img"); if (l) l.style.opacity = ""; };
 
 async function start() {
   const which = new URLSearchParams(location.search).get("plan");
   const plan = await (await fetch("/assets/intro/plan" + (which ? "-" + which : "") + ".json", { cache: "no-cache" })).json();
   const ov = document.getElementById("intro"), cap = document.getElementById("intro-cap"), head = document.querySelector("header");
-  const h1 = document.querySelector(".hero h1"), logo = document.querySelector(".brand img");
+  const h1 = document.querySelector(".hero h1"), logo = document.querySelector(".brand img"), sub = document.querySelector(".hero .sub");
+  const subCap = END === 3 && sub ? Object.assign(document.createElement("p"), { id: "intro-sub", textContent: sub.textContent.trim() }) : null;
+  if (subCap) ov.append(subCap);
+  if (subCap) root.classList.add("intro-sub");
   scrollTo(0, 0);
 
   // ------------------------------------------------------------ scene
@@ -106,7 +109,7 @@ async function start() {
   const T_LINE = plan.T_LINE, LINE_END = plan.lineEnd, T_CAP = LINE_END - 0.1, CHAR_T = END === 2 ? 0.035 : 0.055;               // the line starts typing as the last letter lands
   const MOTTO = h1.textContent.trim().replace(/\s+/g, " "), T_READY = T_CAP + MOTTO.length * CHAR_T;
   const T_GO = END === 1 ? LINE_END + 0.3 : END === 2 ? T_READY + 0.35 : Math.max(LINE_END + 0.05, T_CAP + 0.3);              // the logo starts rising a third of the way into the typing
-  const typeCap = () => { if (END === 1) return; const n = t < T_CAP ? -1 : Math.min(MOTTO.length, Math.floor((t - T_CAP) / CHAR_T) + 1); if (n >= 0) setCap(MOTTO.slice(0, n), n < MOTTO.length); };
+  const typeCap = () => { if (subCap) subCap.style.opacity = soft(clamp01((t - T_CAP - 0.35) / 0.8)); if (END === 1) return; const n = t < T_CAP ? -1 : Math.min(MOTTO.length, Math.floor((t - T_CAP) / CHAR_T) + 1); if (n >= 0) setCap(MOTTO.slice(0, n), n < MOTTO.length); };
 
   // framing: the scattered cluster at the start, the finished word (a bit above centre) at the end
   const pts = letters.flatMap(L => [...L.pieces.map(P => P.start), L.home]);
@@ -148,13 +151,21 @@ async function start() {
 
   // the line under the word is a copy of the headline, laid out exactly where the headline sits, shrunk and
   // lifted under the word; on the way up it grows into place while it is rewritten into the headline's words
-  let capStart, leaving = false;
+  let capStart, subStart, leaving = false;
   function placeCap() {
     const r = h1.getBoundingClientRect(), wr = wordRect(), cs = getComputedStyle(h1);
     Object.assign(cap.style, { left: r.left + "px", top: r.top + "px", width: r.width + "px", font: cs.font, letterSpacing: cs.letterSpacing, lineHeight: cs.lineHeight });
     const sc = END === 3 ? 0.5 : Math.max(11, wr.h * 0.2) / parseFloat(cs.fontSize);                          // the headline, small, under the word
     capStart = { sc, ty: wr.y + wr.h * 1.35 - r.top };
     if (!leaving) cap.style.transform = `translateY(${capStart.ty}px) scale(${capStart.sc})`;
+    if (subCap) {                                              // the paragraph: under the small headline, a bit more spaced
+      const push = parseFloat(root.style.getPropertyValue("--intro-push")) || 0, sr = sub.getBoundingClientRect(), ss = getComputedStyle(sub);
+      const top = sr.top - push;                               // where it sits on the finished page
+      Object.assign(subCap.style, { left: sr.left + "px", top: top + "px", width: sr.width + "px", font: ss.font, letterSpacing: ss.letterSpacing, lineHeight: ss.lineHeight, color: ss.color });
+      const SUB_SC = 0.8, startTop = r.top + capStart.ty + r.height * capStart.sc + 46;
+      subStart = { sc: SUB_SC, ty: startTop - top };
+      if (!leaving) subCap.style.transform = `translateY(${subStart.ty}px) scale(${SUB_SC})`;
+    }
   }
   const setCap = (s, caret = true) => { cap.textContent = s; if (caret) { const c = document.createElement("i"); c.className = "caret"; cap.append(c); } };
 
@@ -208,6 +219,7 @@ async function start() {
     cv.style.transform = `translate(${cx0 + tx}px, ${ly + ty}px) scale(${s}) translate(${-cx0}px, ${-ly}px)`;
     // the headline grows from under the word to its full size, in its own place (laid out there all along: no reflow)
     if (END !== 1) cap.style.transform = `translateY(${capStart.ty * (1 - k)}px) scale(${capStart.sc + (1 - capStart.sc) * k})`;
+    if (subCap) subCap.style.transform = `translateY(${subStart.ty * (1 - k)}px) scale(${subStart.sc + (1 - subStart.sc) * k})`;
     ov.style.background = `rgba(245,244,242,${1 - clamp01(u * 1.6)})`;
     const blend = soft(clamp01((u - 0.82) / 0.18));                                         // the real logo takes over as the word arrives
     logo.style.opacity = blend; cv.style.opacity = 1 - blend;
@@ -231,7 +243,7 @@ if (params.has("pick")) addEventListener("DOMContentLoaded", () => {
     b.style.cssText = `padding:8px 14px;border-radius:999px;color:${k === cur ? "#111" : "#fff"};background:${k === cur ? "#fff" : "transparent"}`;
     bar.append(b);
   }
-  const curE = params.get("end") || "1", ends = { 1: "1 · words in place", 2: "2 · type, then grow", 3: "3 · smaller zoom" };
+  const curE = params.get("end") || "3", ends = { 1: "1 · words in place", 2: "2 · type, then grow", 3: "3 · smaller zoom" };
   const sep = document.createElement("span"); sep.style.cssText = "width:1px;background:rgba(255,255,255,.25);margin:4px 4px"; bar.append(sep);
   for (const k of Object.keys(ends)) {
     const b = document.createElement("a"); b.textContent = ends[k]; b.href = `?pick&plan=${cur}&end=${k}`;

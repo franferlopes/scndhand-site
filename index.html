@@ -216,9 +216,11 @@ setTimeout(function(){if(!r.classList.contains("intro-run")){r.classList.remove(
   html.intro-on .hero > :not(h1), html.intro-on body > :not(header):not(.hero):not(#intro):not(script) { transform:translateY(var(--intro-push, 0px)); }
   html.intro-leave .hero > :not(h1), html.intro-leave body > :not(header):not(.hero):not(#intro):not(script) { transform:none; transition:transform 2.6s cubic-bezier(.37,0,.63,1); }
   html.intro-on:not(.intro-out) .hero h1 { visibility:hidden; }
+  #intro-sub { position:fixed; margin:0; text-align:center; transform-origin:50% 0; opacity:0; pointer-events:none; }
+  html.intro-sub:not(.intro-out) .hero .sub { visibility:hidden; }
   html.intro-on:not(.intro-out) .brand img { opacity:0; }
 </style>
-<script type="module" src="/assets/intro/intro.js?v=1798315608"></script>
+<script type="module" src="/assets/intro/intro.js?v=1798315819"></script>
 </head>
 <body>
 <div id="intro" aria-hidden="true"><p id="intro-cap"></p></div>
