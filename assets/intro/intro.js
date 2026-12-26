@@ -7,7 +7,9 @@ import * as THREE from "./three.module.min.js?v=170";
 import { PIECES, PIECE_W, ADVANCE } from "./glyphs.js?v=2";
 
 const root = document.documentElement;
-const done = () => { root.classList.remove("intro-on", "intro-run", "intro-leave", "intro-out"); document.getElementById("intro")?.remove(); const l = document.querySelector(".brand img"); if (l) l.style.opacity = ""; };
+const END = +new URLSearchParams(location.search).get("end") || 1;   // 1 words in place · 2 type, then grow · 3 smaller zoom
+let h1Html = null;
+const done = () => { const hh = document.querySelector(".hero h1"); if (hh && h1Html !== null) { hh.innerHTML = h1Html; hh.removeAttribute("style"); } root.classList.remove("intro-on", "intro-run", "intro-leave", "intro-out"); document.getElementById("intro")?.remove(); const l = document.querySelector(".brand img"); if (l) l.style.opacity = ""; };
 
 async function start() {
   const which = new URLSearchParams(location.search).get("plan");
@@ -101,10 +103,10 @@ async function start() {
       for (const P of L.pieces) P.m.matrix.multiplyMatrices(mA, mB.compose(P.off, q0, unitS));
     }
   }
-  const T_LINE = plan.T_LINE, LINE_END = plan.lineEnd, T_CAP = LINE_END - 0.1, CHAR_T = 0.055;               // the line starts typing as the last letter lands
+  const T_LINE = plan.T_LINE, LINE_END = plan.lineEnd, T_CAP = LINE_END - 0.1, CHAR_T = END === 2 ? 0.035 : 0.055;               // the line starts typing as the last letter lands
   const MOTTO = h1.textContent.trim().replace(/\s+/g, " "), T_READY = T_CAP + MOTTO.length * CHAR_T;
-  const T_GO = Math.max(LINE_END + 0.05, T_CAP + 0.3);              // the logo starts rising a third of the way into the typing
-  const typeCap = () => { const n = t < T_CAP ? -1 : Math.min(MOTTO.length, Math.floor((t - T_CAP) / CHAR_T) + 1); if (n >= 0) setCap(MOTTO.slice(0, n), n < MOTTO.length); };
+  const T_GO = END === 1 ? LINE_END + 0.3 : END === 2 ? T_READY + 0.35 : Math.max(LINE_END + 0.05, T_CAP + 0.3);              // the logo starts rising a third of the way into the typing
+  const typeCap = () => { if (END === 1) return; const n = t < T_CAP ? -1 : Math.min(MOTTO.length, Math.floor((t - T_CAP) / CHAR_T) + 1); if (n >= 0) setCap(MOTTO.slice(0, n), n < MOTTO.length); };
 
   // framing: the scattered cluster at the start, the finished word (a bit above centre) at the end
   const pts = letters.flatMap(L => [...L.pieces.map(P => P.start), L.home]);
@@ -150,7 +152,7 @@ async function start() {
   function placeCap() {
     const r = h1.getBoundingClientRect(), wr = wordRect(), cs = getComputedStyle(h1);
     Object.assign(cap.style, { left: r.left + "px", top: r.top + "px", width: r.width + "px", font: cs.font, letterSpacing: cs.letterSpacing, lineHeight: cs.lineHeight });
-    const sc = Math.max(11, wr.h * 0.2) / parseFloat(cs.fontSize);                          // the headline, small, under the word
+    const sc = END === 3 ? 0.5 : Math.max(11, wr.h * 0.2) / parseFloat(cs.fontSize);                          // the headline, small, under the word
     capStart = { sc, ty: wr.y + wr.h * 1.35 - r.top };
     if (!leaving) cap.style.transform = `translateY(${capStart.ty}px) scale(${capStart.sc})`;
   }
@@ -188,6 +190,13 @@ async function start() {
     poseAll(1e9); cameraAt(1e9); renderer.render(scene, camera);
     from = wordRect(); toRect = logo.getBoundingClientRect();
     root.classList.add("intro-leave");
+    if (END === 1) {                                           // the headline appears in its own place, word by word, as the logo rises
+      cap.style.display = "none"; h1Html = h1.innerHTML;
+      const words = h1.textContent.trim().split(/\s+/), step = (LEAVE - 1.7) / words.length;           // first word once the logo has cleared the headline
+      h1.innerHTML = words.map((w, i) => `<span style="display:inline-block;opacity:0;transform:translateY(.22em);transition:opacity .8s ease ${(1.05 + i * step).toFixed(2)}s, transform 1s cubic-bezier(.2,.7,.2,1) ${(1.05 + i * step).toFixed(2)}s">${w}</span>`).join(" ");
+      h1.style.visibility = "visible"; h1.getBoundingClientRect();
+      h1.querySelectorAll("span").forEach(sp => { sp.style.opacity = 1; sp.style.transform = "none"; });
+    }
   }
   function step(now) {
     const u = clamp01((now - leaveAt) / 1000 / LEAVE), k = soft(u);              // gentle all the way: no fast middle
@@ -198,7 +207,7 @@ async function start() {
     const tx = (cx1 - cx0) * k, ty = (cy1 - cy0) * k, ly = cy0 - bandTop;               // canvas-local centre of the word
     cv.style.transform = `translate(${cx0 + tx}px, ${ly + ty}px) scale(${s}) translate(${-cx0}px, ${-ly}px)`;
     // the headline grows from under the word to its full size, in its own place (laid out there all along: no reflow)
-    cap.style.transform = `translateY(${capStart.ty * (1 - k)}px) scale(${capStart.sc + (1 - capStart.sc) * k})`;
+    if (END !== 1) cap.style.transform = `translateY(${capStart.ty * (1 - k)}px) scale(${capStart.sc + (1 - capStart.sc) * k})`;
     ov.style.background = `rgba(245,244,242,${1 - clamp01(u * 1.6)})`;
     const blend = soft(clamp01((u - 0.82) / 0.18));                                         // the real logo takes over as the word arrives
     logo.style.opacity = blend; cv.style.opacity = 1 - blend;
@@ -222,6 +231,14 @@ if (params.has("pick")) addEventListener("DOMContentLoaded", () => {
     b.style.cssText = `padding:8px 14px;border-radius:999px;color:${k === cur ? "#111" : "#fff"};background:${k === cur ? "#fff" : "transparent"}`;
     bar.append(b);
   }
+  const curE = params.get("end") || "1", ends = { 1: "1 · words in place", 2: "2 · type, then grow", 3: "3 · smaller zoom" };
+  const sep = document.createElement("span"); sep.style.cssText = "width:1px;background:rgba(255,255,255,.25);margin:4px 4px"; bar.append(sep);
+  for (const k of Object.keys(ends)) {
+    const b = document.createElement("a"); b.textContent = ends[k]; b.href = `?pick&plan=${cur}&end=${k}`;
+    b.style.cssText = `padding:8px 14px;border-radius:999px;color:${k === curE ? "#111" : "#fff"};background:${k === curE ? "#fff" : "transparent"}`;
+    bar.append(b);
+  }
+  bar.querySelectorAll("a").forEach(a => { if (/plan=/.test(a.href) && !/end=/.test(a.href)) a.href += "&end=" + curE; });
   document.body.append(bar);
 });
 const gl = (() => { try { return !!document.createElement("canvas").getContext("webgl2"); } catch { return false; } })();
