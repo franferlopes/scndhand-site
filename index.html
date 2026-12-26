@@ -197,8 +197,33 @@ document.documentElement.setAttribute("data-os",os);})();
   .soon a{color:var(--ink);text-decoration:underline;margin-left:4px}
   .ctas .pill{cursor:pointer}
 </style>
+<script>
+// Opening animation (assets/intro): hide the page until it hands over. Skipped for #links, ?intro=0 and reduced motion;
+// if the animation never starts, the page shows anyway.
+(function(){var q=location.search,h=location.hash;if(/[?&]intro=0/.test(q)||(h&&h!=="#")||matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+var r=document.documentElement;r.classList.add("intro-on");
+setTimeout(function(){if(!r.classList.contains("intro-run")){r.classList.remove("intro-on");var o=document.getElementById("intro");if(o)o.remove();}},4000);})();
+</script>
+<style>
+  #intro { display:none; }
+  html.intro-on #intro { display:block; position:fixed; inset:0; z-index:1000; background:var(--bg); cursor:pointer; transition:opacity .25s; }
+  html.intro-out #intro { opacity:0; }
+  #intro-cv { position:fixed; left:0; top:0; width:100vw; height:100vh; transform-origin:0 0; }
+  #intro-cap { position:fixed; margin:0; text-align:center; transform-origin:50% 0; white-space:nowrap; color:var(--ink); font-weight:600; pointer-events:none; }
+  #intro-cap.wrap { white-space:normal; }
+  #intro-cap .caret { display:inline-block; width:.055em; height:.78em; margin-left:.05em; background:currentColor; vertical-align:-.06em; }
+  #intro-hint { position:fixed; left:0; right:0; bottom:34px; text-align:center; font-size:13px; color:var(--muted); letter-spacing:-0.01em; opacity:0; transition:opacity .8s; pointer-events:none; }
+  #intro-hint.on { opacity:1; }
+  html.intro-on body { overflow:hidden; }
+  html.intro-on header .nav, html.intro-on header .right, html.intro-on .hero > :not(h1), html.intro-on body > :not(header):not(.hero):not(#intro):not(script) { opacity:0; transition:opacity .7s ease .5s; }
+  html.intro-leave header .nav, html.intro-leave header .right, html.intro-leave .hero > :not(h1), html.intro-leave body > :not(header):not(.hero):not(#intro):not(script) { opacity:1; }
+  html.intro-on:not(.intro-out) .hero h1 { visibility:hidden; }
+  html.intro-on:not(.intro-out) .brand img { opacity:0; }
+</style>
+<script type="module" src="/assets/intro/intro.js"></script>
 </head>
 <body>
+<div id="intro" aria-hidden="true"><p id="intro-cap"></p><div id="intro-hint">Click anywhere</div></div>
 
 <header>
   <nav class="nav"><a href="#how">How it works</a><a href="#privacy">Privacy</a></nav>
