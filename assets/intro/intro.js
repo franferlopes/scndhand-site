@@ -16,7 +16,7 @@ async function start() {
   const plan = await (await fetch("/assets/intro/plan" + (which ? "-" + which : "") + ".json", { cache: "no-cache" })).json();
   const ov = document.getElementById("intro"), cap = document.getElementById("intro-cap"), head = document.querySelector("header");
   const h1 = document.querySelector(".hero h1"), logo = document.querySelector(".brand img"), sub = document.querySelector(".hero .sub");
-  const subCap = END === 3 && sub ? Object.assign(document.createElement("p"), { id: "intro-sub", textContent: sub.textContent.trim() }) : null;
+  const subCap = null;   // the paragraph stays on the page the whole time (it just waits a little lower)
   if (subCap) ov.append(subCap);
   if (subCap) root.classList.add("intro-sub");
   scrollTo(0, 0);
@@ -121,7 +121,7 @@ async function start() {
   const tanH = Math.tan(FOV / 2 * Math.PI / 180);
   let bandTop = 0, bandH = 1;                                      // the strip where the headline sits, under the header
   function frame() {
-    bandTop = head.getBoundingClientRect().bottom; bandH = Math.round(Math.max(320, Math.min(640, innerHeight * 0.6)));   // a tall stage
+    bandTop = head.getBoundingClientRect().bottom; bandH = Math.round(Math.max(360, Math.min(720, innerHeight * 0.68)));   // a tall stage
     const push = Math.max(0, bandTop + bandH - (h1.getBoundingClientRect().bottom + 14));      // the page below waits under the stage
     root.style.setProperty("--intro-push", push + "px");
     const W = innerWidth, H = bandH; aspect = W / H;
@@ -131,7 +131,7 @@ async function start() {
     const ww = word.max.x - word.min.x, wh = word.max.z - word.min.z, wz = (word.min.z + word.max.z) / 2;
     const half1 = Math.max(ww / 1.0 / aspect, wh * 2.3);                                   // word: about half the width, centred on the stage
     cam0 = { half: Math.max((bz1 - bz0) / 2, (bx1 - bx0) / 2 / aspect / 0.86) * 1.04, z: (bz0 + bz1) / 2, x: (bx0 + bx1) / 2 };
-    cam1 = { half: half1, z: wz + half1 * 0.12, x: (word.min.x + word.max.x) / 2 };
+    cam1 = { half: half1, z: wz + half1 * 0.24, x: (word.min.x + word.max.x) / 2 };
   }
   function cameraAt(t) {
     const k = ease(clamp01((t - T_LINE + 0.6) / (LINE_END - T_LINE + 0.9))), drift = 1 + 0.03 * (1 - clamp01((t - 0.9) / (T_LINE - 0.9)));
