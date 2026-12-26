@@ -10,8 +10,9 @@ const root = document.documentElement;
 const done = () => { root.classList.remove("intro-on"); document.getElementById("intro")?.remove(); };
 
 async function start() {
-  const plan = await (await fetch("/assets/intro/plan.json")).json();
-  const ov = document.getElementById("intro"), cap = document.getElementById("intro-cap"), hint = document.getElementById("intro-hint");
+  const which = new URLSearchParams(location.search).get("plan");
+  const plan = await (await fetch("/assets/intro/plan" + (which ? "-" + which : "") + ".json")).json();
+  const ov = document.getElementById("intro"), cap = document.getElementById("intro-cap"), head = document.querySelector("header");
   const h1 = document.querySelector(".hero h1"), logo = document.querySelector(".brand img");
   scrollTo(0, 0);
 
@@ -110,13 +111,17 @@ async function start() {
   const word = new THREE.Box3(); for (const L of letters) for (const P of L.pieces) word.expandByObject(P.m);
   let aspect = 1, cam0, cam1;
   const tanH = Math.tan(FOV / 2 * Math.PI / 180);
+  let bandTop = 0, bandH = 1;                                      // the strip where the headline sits, under the header
   function frame() {
-    const W = innerWidth, H = innerHeight; aspect = W / H;
+    bandTop = head.getBoundingClientRect().bottom; bandH = Math.round(Math.max(200, h1.getBoundingClientRect().bottom + 14 - bandTop));   // exactly the headline's area
+    const W = innerWidth, H = bandH; aspect = W / H;
+    Object.assign(ov.style, { top: bandTop + "px", height: bandH + "px" });
+    Object.assign(cv.style, { top: bandTop + "px", height: bandH + "px" });
     renderer.setSize(W, H, false); camera.aspect = aspect; camera.updateProjectionMatrix();
     const ww = word.max.x - word.min.x, wh = word.max.z - word.min.z, wz = (word.min.z + word.max.z) / 2;
-    const half1 = Math.max(ww / (aspect < 1 ? 1.7 : 1.2) / aspect, wh * 2.6);            // the word spans ~60% of a wide screen
-    cam0 = { half: Math.max((bz1 - bz0) / 2, (bx1 - bx0) / 2 / aspect), z: (bz0 + bz1) / 2, x: (bx0 + bx1) / 2 };
-    cam1 = { half: half1, z: wz + half1 * 0.1, x: (word.min.x + word.max.x) / 2 };
+    const half1 = Math.max(ww / 0.8 / aspect, wh * 1.75);                                  // word: at most ~40% wide, under 1/3 of the strip tall
+    cam0 = { half: Math.max((bz1 - bz0) / 2, (bx1 - bx0) / 2 / aspect / 0.8) * 1.05, z: (bz0 + bz1) / 2, x: (bx0 + bx1) / 2 };
+    cam1 = { half: half1, z: wz + half1 * 0.2, x: (word.min.x + word.max.x) / 2 };
   }
   function cameraAt(t) {
     const k = ease(clamp01((t - T_LINE + 0.2) / (LINE_END - T_LINE + 0.6))), drift = 1 + 0.03 * (1 - clamp01(t / T_LINE));
@@ -128,7 +133,7 @@ async function start() {
     cameraAt(1e9); let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (const x of [word.min.x, word.max.x]) for (const z of [word.min.z, word.max.z]) {
       v.set(x, word.max.y, z).project(camera);
-      const sx = (v.x + 1) / 2 * innerWidth, sy = (1 - v.y) / 2 * innerHeight;
+      const sx = (v.x + 1) / 2 * innerWidth, sy = (1 - v.y) / 2 * bandH + bandTop;
       x0 = Math.min(x0, sx); x1 = Math.max(x1, sx); y0 = Math.min(y0, sy); y1 = Math.max(y1, sy);
     }
     return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
@@ -158,8 +163,7 @@ async function start() {
       poseAll(t); cameraAt(t); renderer.render(scene, camera);
       const n = t < T_CAP ? -1 : Math.min(MOTTO.length, Math.floor((t - T_CAP) / CHAR_T) + 1);
       if (n >= 0) setCap(MOTTO.slice(0, n), n < MOTTO.length || Math.floor(now / 530) % 2 === 0);
-      if (t > T_READY + 0.9) hint.classList.add("on");
-      if (speed > 1 && t >= T_READY) leave();
+      if ((speed > 1 && t >= T_READY) || t > T_READY + 1.3) leave();        // a short hold on the word, then hand over
     } else if (!step(now)) return;
     requestAnimationFrame(tick);
   }
@@ -176,7 +180,7 @@ async function start() {
   // ------------------------------------------------------------ hand over to the page
   let from, toRect, script = [], LEAVE = 1.15;
   function leave() {
-    leaving = true; leaveAt = performance.now(); hint.classList.remove("on");
+    leaving = true; leaveAt = performance.now();
     poseAll(1e9); cameraAt(1e9); renderer.render(scene, camera);
     from = wordRect(); toRect = logo.getBoundingClientRect();
     // rewrite the line: keep what the two share ("your calls"), delete the rest, type the headline's words
@@ -202,8 +206,8 @@ async function start() {
     // the word: scale the whole canvas so the word lands on the header logo
     const s = (toRect.height / from.h) * k + (1 - k), cx0 = from.x + from.w / 2, cy0 = from.y + from.h / 2;
     const cx1 = toRect.left + toRect.width / 2, cy1 = toRect.top + toRect.height / 2;
-    const tx = (cx1 - cx0) * k, ty = (cy1 - cy0) * k;
-    cv.style.transform = `translate(${cx0 + tx}px, ${cy0 + ty}px) scale(${s}) translate(${-cx0}px, ${-cy0}px)`;
+    const tx = (cx1 - cx0) * k, ty = (cy1 - cy0) * k, ly = cy0 - bandTop;               // canvas-local centre of the word
+    cv.style.transform = `translate(${cx0 + tx}px, ${ly + ty}px) scale(${s}) translate(${-cx0}px, ${-ly}px)`;
     // the line: grow into the headline while it is rewritten
     const sc = capStart.sc + (1 - capStart.sc) * k, cty = capStart.ty * (1 - k);
     cap.style.transform = `translateY(${cty}px) scale(${sc})`;
