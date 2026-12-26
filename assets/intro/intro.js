@@ -102,6 +102,8 @@ async function start() {
   }
   const T_LINE = plan.T_LINE, LINE_END = plan.lineEnd, T_CAP = LINE_END - 0.1, CHAR_T = 0.028;               // the line starts typing as the last letter lands
   const MOTTO = h1.textContent.trim().replace(/\s+/g, " "), T_READY = T_CAP + MOTTO.length * CHAR_T;
+  const T_GO = Math.max(LINE_END + 0.05, T_CAP + 0.35);              // the logo starts rising a third of the way into the typing
+  const typeCap = () => { const n = t < T_CAP ? -1 : Math.min(MOTTO.length, Math.floor((t - T_CAP) / CHAR_T) + 1); if (n >= 0) setCap(MOTTO.slice(0, n), n < MOTTO.length); };
 
   // framing: the scattered cluster at the start, the finished word (a bit above centre) at the end
   const pts = letters.flatMap(L => [...L.pieces.map(P => P.start), L.home]);
@@ -163,10 +165,9 @@ async function start() {
     const dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt * speed;
     if (!leaving) {
       poseAll(t); cameraAt(t); renderer.render(scene, camera);
-      const n = t < T_CAP ? -1 : Math.min(MOTTO.length, Math.floor((t - T_CAP) / CHAR_T) + 1);
-      if (n >= 0) setCap(MOTTO.slice(0, n), n < MOTTO.length);
-      if ((speed > 1 && t >= T_READY) || t > T_READY + 0.8) leave();        // a short hold on the word, then hand over
-    } else if (!step(now)) return;
+      typeCap();
+      if (t >= T_GO) leave();                                    // hand over while the headline is still typing: one motion
+    } else { typeCap(); if (!step(now)) return; }
     requestAnimationFrame(tick);
   }
   requestAnimationFrame(tick);
@@ -174,13 +175,13 @@ async function start() {
   const go = e => {
     if (leaving) return;
     if (e && e.type === "keydown" && ["Tab", "Shift", "Meta", "Control", "Alt"].includes(e.key)) return;
-    if (t < T_READY) { speed = 6; return; }                          // still sorting: hurry it up, then hand over
+    if (t < T_GO) { speed = 6; return; }                             // still sorting: hurry it up, then hand over
     leave();
   };
   ["pointerdown", "wheel", "keydown", "touchstart"].forEach(ev => addEventListener(ev, go, { passive: true }));
 
   // ------------------------------------------------------------ hand over to the page
-  let from, toRect, LEAVE = 1.3;                                   // same pace as the sorting
+  let from, toRect, LEAVE = 1.5;                                   // same pace as the sorting
   function leave() {
     leaving = true; leaveAt = performance.now();
     poseAll(1e9); cameraAt(1e9); renderer.render(scene, camera);
@@ -196,7 +197,6 @@ async function start() {
     const tx = (cx1 - cx0) * k, ty = (cy1 - cy0) * k, ly = cy0 - bandTop;               // canvas-local centre of the word
     cv.style.transform = `translate(${cx0 + tx}px, ${ly + ty}px) scale(${s}) translate(${-cx0}px, ${-ly}px)`;
     // the headline grows from under the word to its full size, in its own place (laid out there all along: no reflow)
-    if (u < 0.02) setCap(MOTTO, false);
     cap.style.transform = `translateY(${capStart.ty * (1 - k)}px) scale(${capStart.sc + (1 - capStart.sc) * k})`;
     ov.style.background = `rgba(245,244,242,${1 - clamp01(u * 1.6)})`;
     const blend = ease(clamp01((u - 0.8) / 0.2));                                         // the real logo takes over as the word arrives
@@ -213,7 +213,7 @@ async function start() {
 const params = new URLSearchParams(location.search);
 // preview only (?pick): a little switcher to compare the arrangement options; never shown on the real site
 if (params.has("pick")) addEventListener("DOMContentLoaded", () => {
-  const cur = params.get("plan") || "A", bar = document.createElement("div");
+  const cur = params.get("plan") || "C", bar = document.createElement("div");
   bar.style.cssText = "position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:2000;display:flex;gap:6px;padding:6px;border-radius:999px;background:rgba(17,17,17,.88);font:600 13px 'Inter Tight',sans-serif";
   const names = { A: "A · cluster", B: "B · wide", C: "C · even", D: "D · wide + even" };
   for (const k of Object.keys(names)) {
