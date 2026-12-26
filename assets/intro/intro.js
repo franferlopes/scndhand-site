@@ -7,7 +7,7 @@ import * as THREE from "./three.module.min.js";
 import { PIECES, PIECE_W, ADVANCE } from "./glyphs.js";
 
 const root = document.documentElement;
-const done = () => { root.classList.remove("intro-on"); document.getElementById("intro")?.remove(); };
+const done = () => { root.classList.remove("intro-on", "intro-run", "intro-leave", "intro-out"); document.getElementById("intro")?.remove(); const h = document.querySelector(".hero h1"); if (h) h.removeAttribute("style"); };
 
 async function start() {
   const which = new URLSearchParams(location.search).get("plan");
@@ -164,7 +164,7 @@ async function start() {
     if (!leaving) {
       poseAll(t); cameraAt(t); renderer.render(scene, camera);
       const n = t < T_CAP ? -1 : Math.min(MOTTO.length, Math.floor((t - T_CAP) / CHAR_T) + 1);
-      if (n >= 0) setCap(MOTTO.slice(0, n), n < MOTTO.length || Math.floor(now / 530) % 2 === 0);
+      if (n >= 0) setCap(MOTTO.slice(0, n), n < MOTTO.length);
       if ((speed > 1 && t >= T_READY) || t > T_READY + 1.3) leave();        // a short hold on the word, then hand over
     } else if (!step(now)) return;
     requestAnimationFrame(tick);
@@ -180,28 +180,16 @@ async function start() {
   ["pointerdown", "wheel", "keydown", "touchstart"].forEach(ev => addEventListener(ev, go, { passive: true }));
 
   // ------------------------------------------------------------ hand over to the page
-  let from, toRect, script = [], LEAVE = 1.15;
+  let from, toRect, LEAVE = 1.15;
   function leave() {
     leaving = true; leaveAt = performance.now();
     poseAll(1e9); cameraAt(1e9); renderer.render(scene, camera);
     from = wordRect(); toRect = logo.getBoundingClientRect();
-    // rewrite the line: keep what the two share ("your calls"), delete the rest, type the headline's words
-    const A = MOTTO, B = h1.textContent.trim(), a = A.toLowerCase(), b = B.toLowerCase();
-    let best = { len: 0, i: 0, j: 0 };
-    for (let i = 0; i < a.length; i++) for (let j = 0; j < b.length; j++) { let k = 0; while (a[i + k] && a[i + k] === b[j + k]) k++; if (k > best.len) best = { len: k, i, j }; }
-    let cur = A;
-    if (best.len < 4) { while (cur) script.push(cur = cur.slice(0, -1)); for (let k = 1; k <= B.length; k++) script.push(B.slice(0, k)); }
-    else {
-      let pre = A.slice(0, best.i), mid = A.slice(best.i, best.i + best.len), suf = A.slice(best.i + best.len);
-      while (suf) { suf = suf.slice(0, -1); script.push(pre + mid + suf); }
-      while (pre) { pre = pre.slice(1); script.push(pre + mid); }
-      const tp = B.slice(0, best.j), ts = B.slice(best.j + best.len);
-      mid = B.slice(best.j, best.j + best.len); script.push(mid);
-      for (let k = 1; k <= tp.length; k++) script.push(tp.slice(tp.length - k) + mid);
-      for (let k = 1; k <= ts.length; k++) script.push(tp + mid + ts.slice(0, k));
-    }
-    cap.classList.add("wrap");
     root.classList.add("intro-leave");
+    // the original headline comes back as it was, fading up in its own place
+    Object.assign(h1.style, { visibility: "visible", opacity: "0", transform: "translateY(14px)" });
+    h1.getBoundingClientRect();
+    Object.assign(h1.style, { transition: "opacity .6s ease .75s, transform .8s cubic-bezier(.2,.7,.2,1) .7s", opacity: "1", transform: "none" });
   }
   function step(now) {
     const u = clamp01((now - leaveAt) / 1000 / LEAVE), k = ease(u);
@@ -210,10 +198,9 @@ async function start() {
     const cx1 = toRect.left + toRect.width / 2, cy1 = toRect.top + toRect.height / 2;
     const tx = (cx1 - cx0) * k, ty = (cy1 - cy0) * k, ly = cy0 - bandTop;               // canvas-local centre of the word
     cv.style.transform = `translate(${cx0 + tx}px, ${ly + ty}px) scale(${s}) translate(${-cx0}px, ${-ly}px)`;
-    // the line: grow into the headline while it is rewritten
-    const sc = capStart.sc + (1 - capStart.sc) * k, cty = capStart.ty * (1 - k);
-    cap.style.transform = `translateY(${cty}px) scale(${sc})`;
-    setCap(script[Math.min(script.length - 1, Math.floor(clamp01(u * 1.08) * script.length))], u < 1);
+    // the line under the word drifts up and fades away
+    const kc = easeOut(clamp01(u * 2));
+    cap.style.transform = `translateY(${capStart.ty - 40 * kc}px) scale(${capStart.sc})`; cap.style.opacity = 1 - kc;
     ov.style.background = `rgba(245,244,242,${1 - clamp01(u * 1.6)})`;
     if (u >= 1) {
       root.classList.add("intro-out");
