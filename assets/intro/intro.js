@@ -195,7 +195,7 @@ async function start() {
   ["pointerdown", "wheel", "keydown", "touchstart"].forEach(ev => addEventListener(ev, go, { passive: true }));
 
   // ------------------------------------------------------------ hand over to the page
-  let from, toRect, LEAVE = 2.6;                                   // same pace as the sorting
+  let from, toRect, LEAVE = 2.6, RISE_AT = 0.6;                                   // same pace as the sorting
   function leave() {
     leaving = true; leaveAt = performance.now();
     poseAll(1e9); cameraAt(1e9); renderer.render(scene, camera);
@@ -221,11 +221,12 @@ async function start() {
     if (END !== 1) cap.style.transform = `translateY(${capStart.ty * (1 - k)}px) scale(${capStart.sc + (1 - capStart.sc) * k})`;
     if (subCap) subCap.style.transform = `translateY(${subStart.ty * (1 - k)}px) scale(${subStart.sc + (1 - subStart.sc) * k})`;
     ov.style.background = `rgba(245,244,242,${1 - clamp01(u * 1.6)})`;
+    if (u >= RISE_AT) root.classList.add("intro-rise");                        // the rest of the page starts its slow rise near the end
     const blend = soft(clamp01((u - 0.82) / 0.18));                                         // the real logo takes over as the word arrives
     logo.style.opacity = blend; cv.style.opacity = 1 - blend;
     if (u >= 1) {
-      root.classList.add("intro-out", "intro-rise");             // logo home, headline typed: now the rest of the page comes up
-      setTimeout(() => { renderer.dispose(); done(); }, 1350);
+      root.classList.add("intro-out");
+      setTimeout(() => { renderer.dispose(); done(); }, (RISE_AT * LEAVE + 2.25 - LEAVE) * 1000);
       return false;
     }
     return true;
