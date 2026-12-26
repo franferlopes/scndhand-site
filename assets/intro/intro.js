@@ -7,7 +7,7 @@ import * as THREE from "./three.module.min.js?v=170";
 import { PIECES, PIECE_W, ADVANCE } from "./glyphs.js?v=2";
 
 const root = document.documentElement;
-const done = () => { root.classList.remove("intro-on", "intro-run", "intro-leave", "intro-out"); document.getElementById("intro")?.remove(); const h = document.querySelector(".hero h1"); if (h) h.removeAttribute("style"); };
+const done = () => { root.classList.remove("intro-on", "intro-run", "intro-leave", "intro-out"); document.getElementById("intro")?.remove(); const l = document.querySelector(".brand img"); if (l) l.style.opacity = ""; };
 
 async function start() {
   const which = new URLSearchParams(location.search).get("plan");
@@ -190,7 +190,8 @@ async function start() {
   function step(now) {
     const u = clamp01((now - leaveAt) / 1000 / LEAVE), k = ease(u);
     // the word: scale the whole canvas so the word lands on the header logo
-    const s = (toRect.height / from.h) * k + (1 - k), cx0 = from.x + from.w / 2, cy0 = from.y + from.h / 2;
+    const fit = Math.sqrt((toRect.width / from.w) * (toRect.height / from.h));          // lands on the logo's own box
+    const s = fit * k + (1 - k), cx0 = from.x + from.w / 2, cy0 = from.y + from.h / 2;
     const cx1 = toRect.left + toRect.width / 2, cy1 = toRect.top + toRect.height / 2;
     const tx = (cx1 - cx0) * k, ty = (cy1 - cy0) * k, ly = cy0 - bandTop;               // canvas-local centre of the word
     cv.style.transform = `translate(${cx0 + tx}px, ${ly + ty}px) scale(${s}) translate(${-cx0}px, ${-ly}px)`;
@@ -198,6 +199,8 @@ async function start() {
     if (u < 0.02) setCap(MOTTO, false);
     cap.style.transform = `translateY(${capStart.ty * (1 - k)}px) scale(${capStart.sc + (1 - capStart.sc) * k})`;
     ov.style.background = `rgba(245,244,242,${1 - clamp01(u * 1.6)})`;
+    const blend = ease(clamp01((u - 0.8) / 0.2));                                         // the real logo takes over as the word arrives
+    logo.style.opacity = blend; cv.style.opacity = 1 - blend;
     if (u >= 1) {
       root.classList.add("intro-out");
       setTimeout(() => { renderer.dispose(); done(); }, 260);
@@ -208,6 +211,18 @@ async function start() {
 }
 
 const params = new URLSearchParams(location.search);
+// preview only (?pick): a little switcher to compare the arrangement options; never shown on the real site
+if (params.has("pick")) addEventListener("DOMContentLoaded", () => {
+  const cur = params.get("plan") || "A", bar = document.createElement("div");
+  bar.style.cssText = "position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:2000;display:flex;gap:6px;padding:6px;border-radius:999px;background:rgba(17,17,17,.88);font:600 13px 'Inter Tight',sans-serif";
+  const names = { A: "A · cluster", B: "B · wide", C: "C · even", D: "D · wide + even" };
+  for (const k of Object.keys(names)) {
+    const b = document.createElement("a"); b.textContent = names[k]; b.href = "?pick&plan=" + k;
+    b.style.cssText = `padding:8px 14px;border-radius:999px;color:${k === cur ? "#111" : "#fff"};background:${k === cur ? "#fff" : "transparent"}`;
+    bar.append(b);
+  }
+  document.body.append(bar);
+});
 const gl = (() => { try { return !!document.createElement("canvas").getContext("webgl2"); } catch { return false; } })();
 if (params.get("intro") === "0" || (location.hash && location.hash !== "#") || matchMedia("(prefers-reduced-motion: reduce)").matches || !gl) done();
 else start().catch(err => { console.warn("intro skipped: " + (err && err.stack || err)); done(); });
