@@ -113,15 +113,17 @@ async function start() {
   const tanH = Math.tan(FOV / 2 * Math.PI / 180);
   let bandTop = 0, bandH = 1;                                      // the strip where the headline sits, under the header
   function frame() {
-    bandTop = head.getBoundingClientRect().bottom; bandH = Math.round(Math.max(200, h1.getBoundingClientRect().bottom + 14 - bandTop));   // exactly the headline's area
+    bandTop = head.getBoundingClientRect().bottom; bandH = Math.round(Math.max(320, Math.min(640, innerHeight * 0.6)));   // a tall stage
+    const push = Math.max(0, bandTop + bandH - (h1.getBoundingClientRect().bottom + 14));      // the page below waits under the stage
+    root.style.setProperty("--intro-push", push + "px");
     const W = innerWidth, H = bandH; aspect = W / H;
     Object.assign(ov.style, { top: bandTop + "px", height: bandH + "px" });
     Object.assign(cv.style, { top: bandTop + "px", height: bandH + "px" });
     renderer.setSize(W, H, false); camera.aspect = aspect; camera.updateProjectionMatrix();
     const ww = word.max.x - word.min.x, wh = word.max.z - word.min.z, wz = (word.min.z + word.max.z) / 2;
-    const half1 = Math.max(ww / 0.8 / aspect, wh * 1.75);                                  // word: at most ~40% wide, under 1/3 of the strip tall
-    cam0 = { half: Math.max((bz1 - bz0) / 2, (bx1 - bx0) / 2 / aspect / 0.8) * 1.05, z: (bz0 + bz1) / 2, x: (bx0 + bx1) / 2 };
-    cam1 = { half: half1, z: wz + half1 * 0.2, x: (word.min.x + word.max.x) / 2 };
+    const half1 = Math.max(ww / 1.0 / aspect, wh * 2.3);                                   // word: about half the width, centred on the stage
+    cam0 = { half: Math.max((bz1 - bz0) / 2, (bx1 - bx0) / 2 / aspect / 0.86) * 1.04, z: (bz0 + bz1) / 2, x: (bx0 + bx1) / 2 };
+    cam1 = { half: half1, z: wz + half1 * 0.12, x: (word.min.x + word.max.x) / 2 };
   }
   function cameraAt(t) {
     const k = ease(clamp01((t - T_LINE + 0.2) / (LINE_END - T_LINE + 0.6))), drift = 1 + 0.03 * (1 - clamp01(t / T_LINE));
