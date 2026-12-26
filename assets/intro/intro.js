@@ -28,7 +28,8 @@ async function start() {
   renderer.setClearColor(0x000000, 0);
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  const cv = renderer.domElement; cv.id = "intro-cv"; ov.prepend(cv);
+  const cv = renderer.domElement; cv.id = "intro-cv"; cv.style.opacity = "0"; ov.prepend(cv);
+  let shown = false;
   const scene = new THREE.Scene(), pmrem = new THREE.PMREMGenerator(renderer);
   {
     const env = new THREE.Scene();
@@ -110,7 +111,7 @@ async function start() {
   const T_LINE = plan.T_LINE, LINE_END = plan.lineEnd, T_CAP = LINE_END - 0.1, CHAR_T = END === 2 ? 0.035 : 0.055;               // the line starts typing as the last letter lands
   const MOTTO = h1.textContent.trim().replace(/\s+/g, " "), T_READY = T_CAP + MOTTO.length * CHAR_T;
   const T_GO = END === 1 ? LINE_END + 0.3 : END === 2 ? T_READY + 0.35 : Math.max(LINE_END + 0.05, T_CAP + 0.3);              // the logo starts rising a third of the way into the typing
-  const typeCap = () => { if (subCap) subCap.style.opacity = soft(clamp01((t - T_CAP - 0.35) / 0.8)); if (END === 1) return; const n = t < T_CAP ? -1 : Math.min(MOTTO.length, Math.floor((t - T_CAP) / CHAR_T) + 1); if (n >= 0) setCap(MOTTO.slice(0, n), n < MOTTO.length); };
+  const typeCap = () => { if (subCap) subCap.style.opacity = soft(clamp01((t - T_CAP - 0.35) / 0.8)); if (END === 1) return; const n = t < T_CAP ? -1 : Math.min(MOTTO.length, Math.floor((t - T_CAP) / CHAR_T) + 1); if (n >= 0) { if (!capArmed) { capArmed = true; cap.style.transform = `translateY(${capStart.ty}px) scale(${capStart.sc})`; } setCap(MOTTO.slice(0, n), n < MOTTO.length); } };
 
   // framing: the scattered cluster at the start, the finished word (a bit above centre) at the end
   const pts = letters.flatMap(L => [...L.pieces.map(P => P.start), L.home]);
@@ -152,13 +153,13 @@ async function start() {
 
   // the line under the word is a copy of the headline, laid out exactly where the headline sits, shrunk and
   // lifted under the word; on the way up it grows into place while it is rewritten into the headline's words
-  let capStart, subStart, leaving = false;
+  let capStart, subStart, leaving = false, capArmed = false;
   function placeCap() {
     const r = h1.getBoundingClientRect(), wr = wordRect(), cs = getComputedStyle(h1);
     Object.assign(cap.style, { left: r.left + "px", top: r.top + "px", width: r.width + "px", font: cs.font, letterSpacing: cs.letterSpacing, lineHeight: cs.lineHeight });
     const sc = END === 3 ? 0.5 : Math.max(11, wr.h * 0.2) / parseFloat(cs.fontSize);                          // the headline, small, under the word
     capStart = { sc, ty: wr.y + wr.h * 1.35 - r.top };
-    if (!leaving) cap.style.transform = `translateY(${capStart.ty}px) scale(${capStart.sc})`;
+    if (!leaving && capArmed) cap.style.transform = `translateY(${capStart.ty}px) scale(${capStart.sc})`;
     if (subCap) {                                              // the paragraph: under the small headline, a bit more spaced
       const push = parseFloat(root.style.getPropertyValue("--intro-push")) || 0, sr = sub.getBoundingClientRect(), ss = getComputedStyle(sub);
       const top = sr.top - push;                               // where it sits on the finished page
@@ -168,7 +169,8 @@ async function start() {
       if (!leaving) subCap.style.transform = `translateY(${subStart.ty}px) scale(${SUB_SC})`;
     }
   }
-  const setCap = (s, caret = true) => { cap.textContent = s; if (caret) { const c = document.createElement("i"); c.className = "caret"; cap.append(c); } };
+  let capShown = null;
+  const setCap = (s, caret = true) => { const key = s + (caret ? "|" : ""); if (key === capShown) return; capShown = key; cap.textContent = s; if (caret) { const c = document.createElement("i"); c.className = "caret"; cap.append(c); } };
 
   frame(); placeCap();
   addEventListener("resize", () => { frame(); placeCap(); });
@@ -180,6 +182,7 @@ async function start() {
     const dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt * speed;
     if (!leaving) {
       poseAll(t); cameraAt(t); renderer.render(scene, camera);
+      if (!shown) { shown = true; cv.style.transition = "opacity .7s ease"; requestAnimationFrame(() => { cv.style.opacity = "1"; }); setTimeout(() => { cv.style.transition = ""; }, 800); }   // the pieces fade in
       typeCap();
       if (t >= T_GO) leave();                                    // hand over while the headline is still typing: one motion
     } else { typeCap(); if (!step(now)) return; }
@@ -196,7 +199,7 @@ async function start() {
   ["pointerdown", "wheel", "keydown", "touchstart"].forEach(ev => addEventListener(ev, go, { passive: true }));
 
   // ------------------------------------------------------------ hand over to the page
-  let from, toRect, LEAVE = 2.6, RISE_AT = 0.6;                                   // same pace as the sorting
+  let from, toRect, LEAVE = 2.6, RISE_AT = 0.6, risen = false;                                   // same pace as the sorting
   function leave() {
     leaving = true; leaveAt = performance.now();
     poseAll(1e9); cameraAt(1e9); renderer.render(scene, camera);
@@ -222,12 +225,12 @@ async function start() {
     if (END !== 1) cap.style.transform = `translateY(${capStart.ty * (1 - k)}px) scale(${capStart.sc + (1 - capStart.sc) * k})`;
     if (subCap) subCap.style.transform = `translateY(${subStart.ty * (1 - k)}px) scale(${subStart.sc + (1 - subStart.sc) * k})`;
     ov.style.background = `rgba(245,244,242,${1 - clamp01(u * 1.6)})`;
-    if (u >= RISE_AT) root.classList.add("intro-rise");                        // the rest of the page starts its slow rise near the end
+    if (u >= RISE_AT && !risen) { risen = true; root.classList.add("intro-rise"); }                        // the rest of the page starts its slow rise near the end
     const blend = soft(clamp01((u - 0.82) / 0.18));                                         // the real logo takes over as the word arrives
-    logo.style.opacity = blend; cv.style.opacity = 1 - blend;
+    if (u > 0.8) logo.style.opacity = 1; cv.style.opacity = 1 - blend;           // real logo solid underneath; the moving word fades off it (no grey moment)
     if (u >= 1) {
       root.classList.add("intro-out");
-      setTimeout(() => { renderer.dispose(); done(); }, (RISE_AT * LEAVE + 2.25 - LEAVE) * 1000);
+      setTimeout(() => (window.requestIdleCallback || setTimeout)(() => { done(); renderer.dispose(); }), (RISE_AT * LEAVE + 2.2 - LEAVE) * 1000 + 350);
       return false;
     }
     return true;
