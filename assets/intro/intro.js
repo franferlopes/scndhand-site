@@ -9,7 +9,7 @@ import { PIECES, PIECE_W, ADVANCE } from "./glyphs.js?v=2";
 const root = document.documentElement;
 const END = +new URLSearchParams(location.search).get("end") || 3;   // 1 words in place · 2 type, then grow · 3 smaller zoom
 let h1Html = null;
-const done = () => { const hh = document.querySelector(".hero h1"); if (hh && h1Html !== null) { hh.innerHTML = h1Html; hh.removeAttribute("style"); } root.classList.remove("intro-on", "intro-run", "intro-leave", "intro-out", "intro-sub"); document.getElementById("intro")?.remove(); const l = document.querySelector(".brand img"); if (l) l.style.opacity = ""; };
+const done = () => { const hh = document.querySelector(".hero h1"); if (hh && h1Html !== null) { hh.innerHTML = h1Html; hh.removeAttribute("style"); } root.classList.remove("intro-on", "intro-run", "intro-leave", "intro-out", "intro-sub", "intro-rise"); document.getElementById("intro")?.remove(); const l = document.querySelector(".brand img"); if (l) l.style.opacity = ""; };
 
 async function start() {
   const which = new URLSearchParams(location.search).get("plan");
@@ -224,8 +224,8 @@ async function start() {
     const blend = soft(clamp01((u - 0.82) / 0.18));                                         // the real logo takes over as the word arrives
     logo.style.opacity = blend; cv.style.opacity = 1 - blend;
     if (u >= 1) {
-      root.classList.add("intro-out");
-      setTimeout(() => { renderer.dispose(); done(); }, 260);
+      root.classList.add("intro-out", "intro-rise");             // logo home, headline typed: now the rest of the page comes up
+      setTimeout(() => { renderer.dispose(); done(); }, 1350);
       return false;
     }
     return true;
