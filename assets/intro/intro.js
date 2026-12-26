@@ -9,7 +9,7 @@ import { PIECES, PIECE_W, ADVANCE } from "./glyphs.js?v=2";
 const root = document.documentElement;
 const END = +new URLSearchParams(location.search).get("end") || 3;   // 1 words in place · 2 type, then grow · 3 smaller zoom
 let h1Html = null;
-const done = () => { const hh = document.querySelector(".hero h1"); if (hh && h1Html !== null) { hh.innerHTML = h1Html; hh.removeAttribute("style"); } root.classList.remove("intro-on", "intro-run", "intro-leave", "intro-out", "intro-sub", "intro-rise"); document.getElementById("intro")?.remove(); const l = document.querySelector(".brand img"); if (l) l.style.opacity = ""; };
+const done = () => { const hh = document.querySelector(".hero h1"); if (hh && h1Html !== null) { hh.innerHTML = h1Html; hh.removeAttribute("style"); } root.classList.remove("intro-on", "intro-run", "intro-leave", "intro-out", "intro-sub", "intro-rise"); document.getElementById("intro")?.remove(); const l = document.querySelector(".brand img"); if (l) { l.style.opacity = ""; l.style.transform = ""; l.style.transformOrigin = ""; l.style.willChange = ""; } };
 
 async function start() {
   const portrait = innerWidth / innerHeight < 0.9;                  // phones get their own upright layout
@@ -199,11 +199,14 @@ async function start() {
   ["pointerdown", "wheel", "keydown", "touchstart"].forEach(ev => addEventListener(ev, go, { passive: true }));
 
   // ------------------------------------------------------------ hand over to the page
-  let from, toRect, LEAVE = 2.6, RISE_AT = 0.6, risen = false;                                   // same pace as the sorting
+  let flyer, from, toRect, LEAVE = 2.6, RISE_AT = 0.6, risen = false;                                   // same pace as the sorting
   function leave() {
     leaving = true; leaveAt = performance.now();
     poseAll(1e9); cameraAt(1e9); renderer.render(scene, camera);
     from = wordRect(); toRect = logo.getBoundingClientRect();
+    flyer = logo.cloneNode(); flyer.removeAttribute("id"); flyer.alt = "";             // a copy of the logo flies; the real one waits in place, untouched
+    Object.assign(flyer.style, { position: "fixed", left: toRect.left + "px", top: toRect.top + "px", width: toRect.width + "px", height: toRect.height + "px", margin: "0", opacity: "0", transformOrigin: "50% 50%", pointerEvents: "none" });
+    ov.append(flyer);
     root.classList.add("intro-leave");
     if (END === 1) {                                           // the headline appears in its own place, word by word, as the logo rises
       cap.style.display = "none"; h1Html = h1.innerHTML;
@@ -221,14 +224,18 @@ async function start() {
     const cx1 = toRect.left + toRect.width / 2, cy1 = toRect.top + toRect.height / 2;
     const tx = (cx1 - cx0) * k, ty = (cy1 - cy0) * k, ly = cy0 - bandTop;               // canvas-local centre of the word
     cv.style.transform = `translate(${cx0 + tx}px, ${ly + ty}px) scale(${sx}, ${sy}) translate(${-cx0}px, ${-ly}px)`;
+    // the real logo rides along on exactly the same box and takes over during the flight: nothing to swap on arrival
+    const lw = from.w * sx / toRect.width, lh = from.h * sy / toRect.height;
+    flyer.style.transform = `translate(${cx0 + tx - cx1}px, ${cy0 + ty - cy1}px) scale(${lw}, ${lh})`;
+    const x = soft(clamp01((u - 0.45) / 0.35));
+    flyer.style.opacity = x; cv.style.opacity = 1 - x;
     // the headline grows from under the word to its full size, in its own place (laid out there all along: no reflow)
     if (END !== 1) cap.style.transform = `translateY(${capStart.ty * (1 - k)}px) scale(${capStart.sc + (1 - capStart.sc) * k})`;
     if (subCap) subCap.style.transform = `translateY(${subStart.ty * (1 - k)}px) scale(${subStart.sc + (1 - subStart.sc) * k})`;
     ov.style.background = `rgba(245,244,242,${1 - clamp01(u * 1.6)})`;
     if (u >= RISE_AT && !risen) { risen = true; root.classList.add("intro-rise"); }                        // the rest of the page starts its slow rise near the end
     if (u >= 1) {
-      logo.style.opacity = 1;                                    // arrived: the real logo is exactly underneath, the moving one fades off it
-      cv.style.transition = "opacity .18s linear"; cv.style.opacity = "0";
+      logo.style.opacity = 1; cv.style.opacity = "0";             // the crisp logo is in place underneath; the copy on top dissolves into it with the stage
       root.classList.add("intro-out");
       setTimeout(() => (window.requestIdleCallback || setTimeout)(() => { done(); renderer.dispose(); }), (RISE_AT * LEAVE + 2.2 - LEAVE) * 1000 + 350);
       return false;

@@ -206,14 +206,14 @@ setTimeout(function(){if(!r.classList.contains("intro-run")){r.classList.remove(
 </script>
 <style>
   #intro { display:none; }
-  html.intro-on #intro { display:block; position:fixed; left:0; right:0; top:66px; height:68vh; z-index:1000; background:var(--bg); transition:opacity .25s; }
+  html.intro-on #intro { display:block; position:fixed; left:0; right:0; top:66px; height:68vh; z-index:1000; background:var(--bg); transition:opacity .3s ease; }
   html.intro-out #intro { opacity:0; }
   #intro-cv { position:fixed; left:0; top:66px; width:100vw; height:68vh; transform-origin:0 0; will-change:transform, opacity; }
   #intro-cap { position:fixed; margin:0; text-align:center; transform-origin:50% 0; will-change:transform; color:var(--ink); font-weight:600; pointer-events:none; }
   #intro-cap.wrap { white-space:normal; }
   #intro-cap .caret { display:inline-block; width:.055em; height:.78em; margin-left:.05em; background:currentColor; vertical-align:-.06em; }
   html.intro-on body { overflow:hidden; }
-  html.intro-on .hero > :not(h1), html.intro-on body > :not(header):not(.hero):not(#intro):not(script) { transform:translateY(var(--intro-push, 0px)); will-change:transform; transition:opacity .6s ease; }
+  html.intro-on .hero > :not(h1), html.intro-on body > :not(header):not(.hero):not(#intro):not(script) { transform:translateY(var(--intro-push, 0px)); transition:opacity .6s ease; }
   html.intro-on:not(.intro-run) .hero > :not(h1), html.intro-on:not(.intro-run) body > :not(header):not(.hero):not(#intro):not(script) { opacity:0; }   /* nothing shows in the wrong place before the stage is sized */
   html.intro-rise .hero > :not(h1), html.intro-rise body > :not(header):not(.hero):not(#intro):not(script) { transform:none; transition:transform 2.2s cubic-bezier(.37,0,.63,1); }
   html.intro-on:not(.intro-out) .hero h1 { visibility:hidden; }
@@ -221,7 +221,7 @@ setTimeout(function(){if(!r.classList.contains("intro-run")){r.classList.remove(
   html.intro-sub:not(.intro-out) .hero .sub { visibility:hidden; }
   html.intro-on:not(.intro-out) .brand img { opacity:0; }
 </style>
-<script type="module" src="/assets/intro/intro.js?v=1798317527"></script>
+<script type="module" src="/assets/intro/intro.js?v=1798317934"></script>
 </head>
 <body>
 <div id="intro" aria-hidden="true"><p id="intro-cap"></p></div>
