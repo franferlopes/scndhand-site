@@ -12,7 +12,8 @@ let h1Html = null;
 const done = () => { const hh = document.querySelector(".hero h1"); if (hh && h1Html !== null) { hh.innerHTML = h1Html; hh.removeAttribute("style"); } root.classList.remove("intro-on", "intro-run", "intro-leave", "intro-out", "intro-sub", "intro-rise"); document.getElementById("intro")?.remove(); const l = document.querySelector(".brand img"); if (l) l.style.opacity = ""; };
 
 async function start() {
-  const which = new URLSearchParams(location.search).get("plan");
+  const portrait = innerWidth / innerHeight < 0.9;                  // phones get their own upright layout
+  const which = new URLSearchParams(location.search).get("plan") || (portrait ? "phone" : null);
   const plan = await (await fetch("/assets/intro/plan" + (which ? "-" + which : "") + ".json", { cache: "no-cache" })).json();
   const ov = document.getElementById("intro"), cap = document.getElementById("intro-cap"), head = document.querySelector("header");
   const h1 = document.querySelector(".hero h1"), logo = document.querySelector(".brand img"), sub = document.querySelector(".hero .sub");
@@ -121,7 +122,7 @@ async function start() {
   const tanH = Math.tan(FOV / 2 * Math.PI / 180);
   let bandTop = 0, bandH = 1;                                      // the strip where the headline sits, under the header
   function frame() {
-    bandTop = head.getBoundingClientRect().bottom; bandH = Math.round(Math.max(360, Math.min(720, innerHeight * 0.68)));   // a tall stage
+    bandTop = head.getBoundingClientRect().bottom; bandH = Math.round(portrait ? Math.max(320, Math.min(innerHeight * 0.66, innerWidth * (bz1 - bz0) / (bx1 - bx0) * 1.05)) : Math.max(360, Math.min(720, innerHeight * 0.68)));   // a tall stage (phones: as tall as the scatter needs)
     const push = Math.max(0, bandTop + bandH - (h1.getBoundingClientRect().bottom + 14));      // the page below waits under the stage
     root.style.setProperty("--intro-push", push + "px");
     const W = innerWidth, H = bandH; aspect = W / H;
@@ -129,7 +130,7 @@ async function start() {
     Object.assign(cv.style, { top: bandTop + "px", height: bandH + "px" });
     renderer.setSize(W, H, false); camera.aspect = aspect; camera.updateProjectionMatrix();
     const ww = word.max.x - word.min.x, wh = word.max.z - word.min.z, wz = (word.min.z + word.max.z) / 2;
-    const half1 = Math.max(ww / 1.0 / aspect, wh * 2.3);                                   // word: about half the width, centred on the stage
+    const half1 = portrait ? Math.max(ww / 1.76 / aspect, wh * 1.9) : Math.max(ww / 1.0 / aspect, wh * 2.3);   // phones: the word fills most of the width                                   // word: about half the width, centred on the stage
     cam0 = { half: Math.max((bz1 - bz0) / 2, (bx1 - bx0) / 2 / aspect / 0.86) * 1.04, z: (bz0 + bz1) / 2, x: (bx0 + bx1) / 2 };
     cam1 = { half: half1, z: wz + half1 * 0.24, x: (word.min.x + word.max.x) / 2 };
   }
