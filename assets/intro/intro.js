@@ -216,19 +216,19 @@ async function start() {
   function step(now) {
     const u = clamp01((now - leaveAt) / 1000 / LEAVE), k = soft(u);              // gentle all the way: no fast middle
     // the word: scale the whole canvas so the word lands on the header logo
-    const fit = Math.sqrt((toRect.width / from.w) * (toRect.height / from.h));          // lands on the logo's own box
-    const s = fit * k + (1 - k), cx0 = from.x + from.w / 2, cy0 = from.y + from.h / 2;
+    const sx = 1 + (toRect.width / from.w - 1) * k, sy = 1 + (toRect.height / from.h - 1) * k;   // lands exactly on the logo's own box
+    const cx0 = from.x + from.w / 2, cy0 = from.y + from.h / 2;
     const cx1 = toRect.left + toRect.width / 2, cy1 = toRect.top + toRect.height / 2;
     const tx = (cx1 - cx0) * k, ty = (cy1 - cy0) * k, ly = cy0 - bandTop;               // canvas-local centre of the word
-    cv.style.transform = `translate(${cx0 + tx}px, ${ly + ty}px) scale(${s}) translate(${-cx0}px, ${-ly}px)`;
+    cv.style.transform = `translate(${cx0 + tx}px, ${ly + ty}px) scale(${sx}, ${sy}) translate(${-cx0}px, ${-ly}px)`;
     // the headline grows from under the word to its full size, in its own place (laid out there all along: no reflow)
     if (END !== 1) cap.style.transform = `translateY(${capStart.ty * (1 - k)}px) scale(${capStart.sc + (1 - capStart.sc) * k})`;
     if (subCap) subCap.style.transform = `translateY(${subStart.ty * (1 - k)}px) scale(${subStart.sc + (1 - subStart.sc) * k})`;
     ov.style.background = `rgba(245,244,242,${1 - clamp01(u * 1.6)})`;
     if (u >= RISE_AT && !risen) { risen = true; root.classList.add("intro-rise"); }                        // the rest of the page starts its slow rise near the end
-    const blend = soft(clamp01((u - 0.82) / 0.18));                                         // the real logo takes over as the word arrives
-    if (u > 0.8) logo.style.opacity = 1; cv.style.opacity = 1 - blend;           // real logo solid underneath; the moving word fades off it (no grey moment)
     if (u >= 1) {
+      logo.style.opacity = 1;                                    // arrived: the real logo is exactly underneath, the moving one fades off it
+      cv.style.transition = "opacity .18s linear"; cv.style.opacity = "0";
       root.classList.add("intro-out");
       setTimeout(() => (window.requestIdleCallback || setTimeout)(() => { done(); renderer.dispose(); }), (RISE_AT * LEAVE + 2.2 - LEAVE) * 1000 + 350);
       return false;
