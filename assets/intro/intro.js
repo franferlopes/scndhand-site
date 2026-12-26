@@ -84,10 +84,10 @@ async function start() {
   const turnK = u => easeOut(clamp01(u * 2.2));
   const angDiff = (a, b) => { let d = (b - a) % (2 * Math.PI); if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; return d; };
   const P3 = ([x, z, a]) => ({ x, z, a });
-  const poseAt = (from, to, t0, dur, t) => {
+  const poseAt = (from, to, t0, dur, t, turn = turnK) => {
     from = P3(from); to = P3(to);
     if (t <= t0) return from; const u = (t - t0) / dur; if (u >= 1) return to;
-    const k = drag(u), r = turnK(u); return { x: from.x + (to.x - from.x) * k, z: from.z + (to.z - from.z) * k, a: from.a + angDiff(from.a, to.a) * r };
+    const k = drag(u), r = turn(u); return { x: from.x + (to.x - from.x) * k, z: from.z + (to.z - from.z) * k, a: from.a + angDiff(from.a, to.a) * r };
   };
   const Yax = new THREE.Vector3(0, 1, 0), qFlat = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
   const lying = a => new THREE.Quaternion().setFromAxisAngle(Yax, a).multiply(qFlat);
@@ -96,12 +96,12 @@ async function start() {
   function poseAll(t) {
     for (const L of letters) {
       if (t < L.formed) { for (const P of L.pieces) { const p = poseAt(P.start, P.slot, P.t0, P.dur, t); P.m.matrix.compose(v.set(p.x, restY, p.z), lying(p.a), unitS); } continue; }
-      const p = poseAt(L.home, L.final, L.t0, L.dur, t); mA.compose(v.set(p.x, restY, p.z), lying(p.a), one);
+      const p = poseAt(L.home, L.final, L.t0, L.dur, t, drag); mA.compose(v.set(p.x, restY, p.z), lying(p.a), one);
       for (const P of L.pieces) P.m.matrix.multiplyMatrices(mA, mB.compose(P.off, q0, unitS));
     }
   }
-  const T_LINE = plan.T_LINE, LINE_END = plan.lineEnd, T_CAP = LINE_END - 0.1, CHAR_T = 0.04;               // the line starts typing as the last letter lands
-  const MOTTO = "sorting out your calls.", T_READY = T_CAP + MOTTO.length * CHAR_T;
+  const T_LINE = plan.T_LINE, LINE_END = plan.lineEnd, T_CAP = LINE_END - 0.1, CHAR_T = 0.028;               // the line starts typing as the last letter lands
+  const MOTTO = h1.textContent.trim().replace(/\s+/g, " "), T_READY = T_CAP + MOTTO.length * CHAR_T;
 
   // framing: the scattered cluster at the start, the finished word (a bit above centre) at the end
   const pts = letters.flatMap(L => [...L.pieces.map(P => P.start), L.home]);
@@ -147,8 +147,8 @@ async function start() {
   function placeCap() {
     const r = h1.getBoundingClientRect(), wr = wordRect(), cs = getComputedStyle(h1);
     Object.assign(cap.style, { left: r.left + "px", top: r.top + "px", width: r.width + "px", font: cs.font, letterSpacing: cs.letterSpacing, lineHeight: cs.lineHeight });
-    const sc = Math.max(13, wr.h * 0.24) / parseFloat(cs.fontSize);
-    capStart = { sc, ty: wr.y + wr.h * 1.42 - r.top };
+    const sc = Math.max(11, wr.h * 0.2) / parseFloat(cs.fontSize);                          // the headline, small, under the word
+    capStart = { sc, ty: wr.y + wr.h * 1.35 - r.top };
     if (!leaving) cap.style.transform = `translateY(${capStart.ty}px) scale(${capStart.sc})`;
   }
   const setCap = (s, caret = true) => { cap.textContent = s; if (caret) { const c = document.createElement("i"); c.className = "caret"; cap.append(c); } };
@@ -186,10 +186,6 @@ async function start() {
     poseAll(1e9); cameraAt(1e9); renderer.render(scene, camera);
     from = wordRect(); toRect = logo.getBoundingClientRect();
     root.classList.add("intro-leave");
-    // the original headline comes back as it was, fading up in its own place
-    Object.assign(h1.style, { visibility: "visible", opacity: "0", transform: "translateY(14px)" });
-    h1.getBoundingClientRect();
-    Object.assign(h1.style, { transition: "opacity .7s ease .75s, transform .9s cubic-bezier(.2,.7,.2,1) .7s", opacity: "1", transform: "none" });
   }
   function step(now) {
     const u = clamp01((now - leaveAt) / 1000 / LEAVE), k = ease(u);
@@ -198,9 +194,9 @@ async function start() {
     const cx1 = toRect.left + toRect.width / 2, cy1 = toRect.top + toRect.height / 2;
     const tx = (cx1 - cx0) * k, ty = (cy1 - cy0) * k, ly = cy0 - bandTop;               // canvas-local centre of the word
     cv.style.transform = `translate(${cx0 + tx}px, ${ly + ty}px) scale(${s}) translate(${-cx0}px, ${-ly}px)`;
-    // the line under the word drifts up and fades away
-    const kc = easeOut(clamp01(u * 2));
-    cap.style.transform = `translateY(${capStart.ty - 40 * kc}px) scale(${capStart.sc})`; cap.style.opacity = 1 - kc;
+    // the headline grows from under the word to its full size, in its own place (laid out there all along: no reflow)
+    if (u < 0.02) setCap(MOTTO, false);
+    cap.style.transform = `translateY(${capStart.ty * (1 - k)}px) scale(${capStart.sc + (1 - capStart.sc) * k})`;
     ov.style.background = `rgba(245,244,242,${1 - clamp01(u * 1.6)})`;
     if (u >= 1) {
       root.classList.add("intro-out");
