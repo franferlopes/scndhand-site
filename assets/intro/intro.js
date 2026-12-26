@@ -82,6 +82,7 @@ async function start() {
   const easeOut = t => 1 - Math.pow(1 - t, 3);
   const drag = t => t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
   const turnK = u => easeOut(clamp01(u * 2.2));
+  const soft = u => (1 - Math.cos(Math.PI * u)) / 2;
   const angDiff = (a, b) => { let d = (b - a) % (2 * Math.PI); if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; return d; };
   const P3 = ([x, z, a]) => ({ x, z, a });
   const poseAt = (from, to, t0, dur, t, turn = turnK) => {
@@ -100,9 +101,9 @@ async function start() {
       for (const P of L.pieces) P.m.matrix.multiplyMatrices(mA, mB.compose(P.off, q0, unitS));
     }
   }
-  const T_LINE = plan.T_LINE, LINE_END = plan.lineEnd, T_CAP = LINE_END - 0.1, CHAR_T = 0.028;               // the line starts typing as the last letter lands
+  const T_LINE = plan.T_LINE, LINE_END = plan.lineEnd, T_CAP = LINE_END - 0.1, CHAR_T = 0.055;               // the line starts typing as the last letter lands
   const MOTTO = h1.textContent.trim().replace(/\s+/g, " "), T_READY = T_CAP + MOTTO.length * CHAR_T;
-  const T_GO = Math.max(LINE_END + 0.05, T_CAP + 0.35);              // the logo starts rising a third of the way into the typing
+  const T_GO = Math.max(LINE_END + 0.05, T_CAP + 0.3);              // the logo starts rising a third of the way into the typing
   const typeCap = () => { const n = t < T_CAP ? -1 : Math.min(MOTTO.length, Math.floor((t - T_CAP) / CHAR_T) + 1); if (n >= 0) setCap(MOTTO.slice(0, n), n < MOTTO.length); };
 
   // framing: the scattered cluster at the start, the finished word (a bit above centre) at the end
@@ -181,7 +182,7 @@ async function start() {
   ["pointerdown", "wheel", "keydown", "touchstart"].forEach(ev => addEventListener(ev, go, { passive: true }));
 
   // ------------------------------------------------------------ hand over to the page
-  let from, toRect, LEAVE = 1.5;                                   // same pace as the sorting
+  let from, toRect, LEAVE = 2.6;                                   // same pace as the sorting
   function leave() {
     leaving = true; leaveAt = performance.now();
     poseAll(1e9); cameraAt(1e9); renderer.render(scene, camera);
@@ -189,7 +190,7 @@ async function start() {
     root.classList.add("intro-leave");
   }
   function step(now) {
-    const u = clamp01((now - leaveAt) / 1000 / LEAVE), k = ease(u);
+    const u = clamp01((now - leaveAt) / 1000 / LEAVE), k = soft(u);              // gentle all the way: no fast middle
     // the word: scale the whole canvas so the word lands on the header logo
     const fit = Math.sqrt((toRect.width / from.w) * (toRect.height / from.h));          // lands on the logo's own box
     const s = fit * k + (1 - k), cx0 = from.x + from.w / 2, cy0 = from.y + from.h / 2;
@@ -199,7 +200,7 @@ async function start() {
     // the headline grows from under the word to its full size, in its own place (laid out there all along: no reflow)
     cap.style.transform = `translateY(${capStart.ty * (1 - k)}px) scale(${capStart.sc + (1 - capStart.sc) * k})`;
     ov.style.background = `rgba(245,244,242,${1 - clamp01(u * 1.6)})`;
-    const blend = ease(clamp01((u - 0.8) / 0.2));                                         // the real logo takes over as the word arrives
+    const blend = soft(clamp01((u - 0.82) / 0.18));                                         // the real logo takes over as the word arrives
     logo.style.opacity = blend; cv.style.opacity = 1 - blend;
     if (u >= 1) {
       root.classList.add("intro-out");
