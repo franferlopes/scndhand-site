@@ -3,15 +3,15 @@
 // tap, scroll or key then shrinks the word into the header logo, rewrites the line into the page's headline
 // and hands over the site. The moves are planned offline (video/letter-soup, plan.json): no piece ever slides
 // over another. Skipped with ?intro=0, a #link, reduced motion, or no WebGL.
-import * as THREE from "./three.module.min.js";
-import { PIECES, PIECE_W, ADVANCE } from "./glyphs.js";
+import * as THREE from "./three.module.min.js?v=170";
+import { PIECES, PIECE_W, ADVANCE } from "./glyphs.js?v=2";
 
 const root = document.documentElement;
 const done = () => { root.classList.remove("intro-on", "intro-run", "intro-leave", "intro-out"); document.getElementById("intro")?.remove(); const h = document.querySelector(".hero h1"); if (h) h.removeAttribute("style"); };
 
 async function start() {
   const which = new URLSearchParams(location.search).get("plan");
-  const plan = await (await fetch("/assets/intro/plan" + (which ? "-" + which : "") + ".json")).json();
+  const plan = await (await fetch("/assets/intro/plan" + (which ? "-" + which : "") + ".json", { cache: "no-cache" })).json();
   const ov = document.getElementById("intro"), cap = document.getElementById("intro-cap"), head = document.querySelector("header");
   const h1 = document.querySelector(".hero h1"), logo = document.querySelector(".brand img");
   scrollTo(0, 0);
@@ -100,8 +100,8 @@ async function start() {
       for (const P of L.pieces) P.m.matrix.multiplyMatrices(mA, mB.compose(P.off, q0, unitS));
     }
   }
-  const T_LINE = plan.T_LINE, LINE_END = plan.lineEnd, T_CAP = LINE_END + 0.35, CHAR_T = 0.045;
-  const MOTTO = "sorting out your calls.", T_READY = T_CAP + MOTTO.length * CHAR_T + 0.2;
+  const T_LINE = plan.T_LINE, LINE_END = plan.lineEnd, T_CAP = LINE_END - 0.1, CHAR_T = 0.04;               // the line starts typing as the last letter lands
+  const MOTTO = "sorting out your calls.", T_READY = T_CAP + MOTTO.length * CHAR_T;
 
   // framing: the scattered cluster at the start, the finished word (a bit above centre) at the end
   const pts = letters.flatMap(L => [...L.pieces.map(P => P.start), L.home]);
@@ -126,7 +126,7 @@ async function start() {
     cam1 = { half: half1, z: wz + half1 * 0.12, x: (word.min.x + word.max.x) / 2 };
   }
   function cameraAt(t) {
-    const k = ease(clamp01((t - T_LINE + 0.2) / (LINE_END - T_LINE + 0.6))), drift = 1 + 0.03 * (1 - clamp01(t / T_LINE));
+    const k = ease(clamp01((t - T_LINE + 0.6) / (LINE_END - T_LINE + 0.9))), drift = 1 + 0.03 * (1 - clamp01((t - 0.9) / (T_LINE - 0.9)));
     const half = (cam0.half * drift) + (cam1.half - cam0.half * drift) * k, z = cam0.z + (cam1.z - cam0.z) * k, x = cam0.x + (cam1.x - cam0.x) * k;
     camera.position.set(x, (half - restY * tanH) / tanH + restY, z); camera.up.set(0, 0, -1); camera.lookAt(x, 0, z);
     camera.updateMatrixWorld();
@@ -157,7 +157,7 @@ async function start() {
   addEventListener("resize", () => { frame(); placeCap(); });
 
   // ------------------------------------------------------------ run
-  let t = 0, last = performance.now(), speed = 1, leaveAt = 0;
+  let t = 0.9, last = performance.now(), speed = 1, leaveAt = 0;                  // skip the still opening: motion from the first frame
   root.classList.add("intro-run");
   function tick(now) {
     const dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt * speed;
@@ -165,7 +165,7 @@ async function start() {
       poseAll(t); cameraAt(t); renderer.render(scene, camera);
       const n = t < T_CAP ? -1 : Math.min(MOTTO.length, Math.floor((t - T_CAP) / CHAR_T) + 1);
       if (n >= 0) setCap(MOTTO.slice(0, n), n < MOTTO.length);
-      if ((speed > 1 && t >= T_READY) || t > T_READY + 1.3) leave();        // a short hold on the word, then hand over
+      if ((speed > 1 && t >= T_READY) || t > T_READY + 0.8) leave();        // a short hold on the word, then hand over
     } else if (!step(now)) return;
     requestAnimationFrame(tick);
   }
@@ -180,7 +180,7 @@ async function start() {
   ["pointerdown", "wheel", "keydown", "touchstart"].forEach(ev => addEventListener(ev, go, { passive: true }));
 
   // ------------------------------------------------------------ hand over to the page
-  let from, toRect, LEAVE = 1.15;
+  let from, toRect, LEAVE = 1.3;                                   // same pace as the sorting
   function leave() {
     leaving = true; leaveAt = performance.now();
     poseAll(1e9); cameraAt(1e9); renderer.render(scene, camera);
@@ -189,7 +189,7 @@ async function start() {
     // the original headline comes back as it was, fading up in its own place
     Object.assign(h1.style, { visibility: "visible", opacity: "0", transform: "translateY(14px)" });
     h1.getBoundingClientRect();
-    Object.assign(h1.style, { transition: "opacity .6s ease .75s, transform .8s cubic-bezier(.2,.7,.2,1) .7s", opacity: "1", transform: "none" });
+    Object.assign(h1.style, { transition: "opacity .7s ease .75s, transform .9s cubic-bezier(.2,.7,.2,1) .7s", opacity: "1", transform: "none" });
   }
   function step(now) {
     const u = clamp01((now - leaveAt) / 1000 / LEAVE), k = ease(u);
