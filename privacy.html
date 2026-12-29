@@ -48,7 +48,7 @@
     <li>Transcription runs on your computer with open-source Whisper. Your audio is never uploaded to ScndHand.</li>
     <li>There is no ScndHand account and no ScndHand server holding your calls.</li>
     <li>Apps you connect (calendar, Notion, Google Drive, an AI provider, email) are used only for what you see in the app, and you can disconnect them at any time.</li>
-    <li>Anonymous usage data is off unless you say yes, and never includes your calls, names or emails.</li>
+    <li>While the app is in testing, usage and crash data is on by default so we can fix bugs fast. You can turn it off in Settings. It never includes your calls, transcripts or summaries.</li>
   </ul></div>
 
   <h2>What stays on your computer</h2>
@@ -80,8 +80,11 @@
     <li><b>Email:</b> if you connect Resend, summaries you choose to send go through your own Resend account. Otherwise "Send" opens a draft in your own mail app.</li>
   </ul>
 
-  <h2>Anonymous usage data (only if you say yes)</h2>
-  <p>ScndHand asks once whether you want to help improve it, and you can change your answer in Settings → Features. If you say yes, the app sends: a random code made on your computer (not linked to your name or email), the app version, your system (for example "mac 15.2"), the app language, and which features are used, such as how a recording was started, which apps are connected, how long transcription took, and errors. It never sends audio, transcripts, summaries, call names, people's names, emails or keys. IP addresses are not stored.</p>
+  <h2>Usage and crash data (on by default during testing)</h2>
+  <p>While ScndHand is in its early testing period, it is on by default so we can find and fix bugs quickly. You can turn it off any time in Settings → Features, and then nothing is sent.</p>
+  <p>What it sends: a random code made on your computer (not your name or email), the app version, your system (for example "mac 15.2"), the app language, which features are used (such as how a recording was started, which apps are connected, how long transcription took), and, so bugs can be fixed, error messages and crash reports. Before anything is sent, the file path, your computer username, email addresses, phone numbers and any name ScndHand knows (yours or your contacts') are stripped out. It never sends audio, transcripts, summaries, call names or keys.</p>
+  <p>One honest caveat: we strip out every name ScndHand knows, but a crash or error report could, rarely, still contain a word or a name that ScndHand hadn't seen before and so couldn't recognise. We don't collect names on purpose and we use these reports only to fix the app. IP addresses are not stored.</p>
+  <p>If you are a tester we set up, your install may carry a short label you can see and edit in Settings, so we can tell your reports apart from other people's. Leave it empty to stay anonymous.</p>
 
   <h2>The website</h2>
   <p>scndhand.com counts visits without cookies: a code made from your connection and browser that changes every day, the pages you open and the buttons you click. IP addresses of people are not stored. Downloads come from ScndHand's public page on GitHub. If you ask for the download link on a phone, your email is used only to send you that link.</p>
@@ -90,7 +93,7 @@
   <p>ScndHand records your microphone and your computer's sound, so other people on a call are recorded too. Always tell people and ask before you record, as the law where you and they live may require.</p>
 
   <h2>Deleting your data</h2>
-  <p>Everything ScndHand keeps is on your computer: delete calls in the app, or delete ScndHand's folder, and it's gone. Disconnecting an app in ScndHand removes its key or sign-in from your computer. Anonymous usage data can't be linked to you; turning it off in Settings stops it straight away.</p>
+  <p>Everything ScndHand keeps is on your computer: delete calls in the app, or delete ScndHand's folder, and it's gone. Disconnecting an app in ScndHand removes its key or sign-in from your computer. Usage and crash data is not linked to your name or email (unless you add a tester label yourself); turning it off in Settings stops it straight away.</p>
 
   <h2>Questions</h2>
   <p>Write to us here and we'll answer by email.</p>
