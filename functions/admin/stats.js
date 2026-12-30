@@ -73,7 +73,7 @@ const ago = (iso) => {
 // password (a Cloudflare secret) and shown under its tab, so each site keeps all its sections.
 const SITES = [
   { id: 'scndhand', name: 'ScndHand' },
-  { id: 'node', name: 'NODE', url: 'https://www.nodeengineering.club/admin/stats', secret: 'NODE_STATS_PASSWORD', origin: 'https://www.nodeengineering.club/' },
+  { id: 'node', name: 'NODE', url: 'https://www.nodeengineering.club/admin/stats', secret: 'NODE_STATS_PASSWORD', origin: 'https://www.nodeengineering.club/', frame: true },
 ];
 const HUB = 'https://www.scndhand.com/admin/stats';
 
@@ -82,10 +82,23 @@ function siteBar(current, days) {
 <span style="color:#888;margin-right:8px">Site stats</span>${SITES.map((s) => `<a href="${HUB}?site=${s.id}&days=${days}" style="padding:7px 14px;border-radius:99px;text-decoration:none;${s.id === current ? 'background:#fff;color:#111' : 'color:#ddd;border:1px solid #333'}">${s.name}</a>`).join('')}</nav>`;
 }
 
+// NODE's dashboard is loaded by the owner's own browser in a frame (Cloudflare turns server-to-server
+// requests away), with a key signed by the shared password that expires in 10 minutes.
+async function signedFrame(site, days, env, shell, msg) {
+  const pw = String(env[site.secret] || '').replace(/[\r\n]+$/, '');
+  if (!pw) return msg(`${site.name}'s stats password isn't saved here yet.`);
+  const exp = Math.floor(Date.now() / 1000) + 600;
+  const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const sig = [...new Uint8Array(await crypto.subtle.sign('HMAC', k, new TextEncoder().encode(`node-stats-hub:${exp}`)))].map((x) => x.toString(16).padStart(2, '0')).join('');
+  const src = `${site.url}?days=${days}&hub=${exp}.${sig}`;
+  return shell(`<iframe title="${site.name} stats" src="${esc(src)}" referrerpolicy="no-referrer" style="display:block;border:0;width:100%;height:calc(100vh - 47px)"></iframe>`);
+}
+
 async function otherSite(site, days, env) {
   const pw = String(env[site.secret] || '').replace(/[\r\n]+$/, '');
   const shell = (body) => `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>${site.name} · Site stats</title><style>html,body{margin:0;height:100%;background:#fafaf8}</style></head><body>${siteBar(site.id, days)}${body}</body></html>`;
   const msg = (t) => shell(`<p style="font:15px/1.5 -apple-system,sans-serif;max-width:640px;margin:48px auto;padding:0 24px">${t}</p>`);
+  if (site.frame) return signedFrame(site, days, env, shell, msg);
   if (!pw) return msg(`${site.name}'s stats password isn't saved here yet.`);
   // A site on a free host (NODE on Render) sleeps when nobody visits; waking takes up to a minute
   // and answers 502/503/504 meanwhile. Keep asking for a while, then show a page that retries itself.
