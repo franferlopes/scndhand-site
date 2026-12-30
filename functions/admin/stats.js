@@ -87,10 +87,19 @@ async function otherSite(site, days, env) {
   const shell = (body) => `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>${site.name} · Site stats</title><style>html,body{margin:0;height:100%;background:#fafaf8}</style></head><body>${siteBar(site.id, days)}${body}</body></html>`;
   const msg = (t) => shell(`<p style="font:15px/1.5 -apple-system,sans-serif;max-width:640px;margin:48px auto;padding:0 24px">${t}</p>`);
   if (!pw) return msg(`${site.name}'s stats password isn't saved here yet.`);
-  let r;
-  try {
-    r = await fetch(`${site.url}?days=${days}`, { headers: { authorization: 'Basic ' + btoa('hub:' + pw), 'user-agent': 'Mozilla/5.0 (compatible; ScndHand stats hub)' }, redirect: 'manual' });
-  } catch { return msg(`Couldn't reach ${site.name}'s site just now. Try again in a minute.`); }
+  // A site on a free host (NODE on Render) sleeps when nobody visits; waking takes up to a minute
+  // and answers 502/503/504 meanwhile. Keep asking for a while, then show a page that retries itself.
+  const get = () => fetch(`${site.url}?days=${days}`, { headers: { authorization: 'Basic ' + btoa('hub:' + pw), 'user-agent': 'Mozilla/5.0 (compatible; ScndHand stats hub)' }, redirect: 'manual' });
+  const waking = (st) => st === 502 || st === 503 || st === 504;
+  let r = null;
+  const until = Date.now() + 45000;
+  while (true) {
+    try { r = await get(); } catch { r = null; }
+    if (r && !waking(r.status)) break;
+    if (Date.now() > until) break;
+    await new Promise((ok) => setTimeout(ok, 5000));
+  }
+  if (!r || waking(r.status)) return shell(`<meta http-equiv="refresh" content="10"><p style="font:15px/1.5 -apple-system,sans-serif;max-width:640px;margin:48px auto;padding:0 24px">${site.name}'s site is waking up (its server sleeps when nobody visits). This page tries again by itself every 10 seconds.</p>`);
   if (r.status === 401) return msg(`${site.name} refused the saved password. It may have changed: save it again.`);
   if (!r.ok) return msg(`${site.name}'s dashboard answered with an error (${r.status}).`);
   let page = await r.text();
