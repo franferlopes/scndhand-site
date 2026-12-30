@@ -73,7 +73,8 @@ const ago = (iso) => {
 // password (a Cloudflare secret) and shown under its tab, so each site keeps all its sections.
 const SITES = [
   { id: 'scndhand', name: 'ScndHand' },
-  { id: 'node', name: 'NODE', url: 'https://www.nodeengineering.club/admin/stats', secret: 'NODE_STATS_PASSWORD', origin: 'https://www.nodeengineering.club/' },
+  { id: 'node', name: 'NODE', url: 'https://node-collective-z8pg.onrender.com/admin/stats',   // its host directly: Cloudflare's bot check in front of the domain turns this server away
+    secret: 'NODE_STATS_PASSWORD', origin: 'https://www.nodeengineering.club/' },
 ];
 const HUB = 'https://www.scndhand.com/admin/stats';
 
