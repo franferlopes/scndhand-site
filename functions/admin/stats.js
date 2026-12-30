@@ -73,8 +73,7 @@ const ago = (iso) => {
 // password (a Cloudflare secret) and shown under its tab, so each site keeps all its sections.
 const SITES = [
   { id: 'scndhand', name: 'ScndHand' },
-  { id: 'node', name: 'NODE', url: 'https://node-collective-z8pg.onrender.com/admin/stats',   // its host directly: Cloudflare's bot check in front of the domain turns this server away
-    secret: 'NODE_STATS_PASSWORD', origin: 'https://www.nodeengineering.club/' },
+  { id: 'node', name: 'NODE', url: 'https://www.nodeengineering.club/admin/stats', secret: 'NODE_STATS_PASSWORD', origin: 'https://www.nodeengineering.club/' },
 ];
 const HUB = 'https://www.scndhand.com/admin/stats';
 
@@ -102,6 +101,7 @@ async function otherSite(site, days, env) {
   }
   if (!r || waking(r.status)) return shell(`<meta http-equiv="refresh" content="10"><p style="font:15px/1.5 -apple-system,sans-serif;max-width:640px;margin:48px auto;padding:0 24px">${site.name}'s site is waking up (its server sleeps when nobody visits). This page tries again by itself every 10 seconds.</p>`);
   if (r.status === 401) return msg(`${site.name} refused the saved password. It may have changed: save it again.`);
+  if (r.headers.get('cf-mitigated')) return msg(`Cloudflare's bot check in front of ${site.name}'s site turned this dashboard away. Open <a href="${site.url}?days=${days}" target="_top">${site.name}'s own dashboard</a> for now.`);
   if (!r.ok) return msg(`${site.name}'s dashboard answered with an error (${r.status}).`);
   let page = await r.text();
   // Its own links keep working (base = its site); its period buttons stay inside this dashboard.
