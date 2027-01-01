@@ -167,6 +167,17 @@
   .ov { position:fixed; inset:0; background:rgba(17,17,17,.28); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); display:none; align-items:center; justify-content:center; z-index:50; padding:20px; }
   .ov.on { display:flex; }
   .sheet { background:var(--bg); border-radius:24px; width:100%; max-width:440px; padding:36px 32px 28px; box-shadow:0 40px 80px -30px rgba(0,0,0,.35); position:relative; }
+  /* the download riddle: clean and minimal */
+  .gate .sheet { max-width:400px; text-align:center; padding:48px 40px 40px; }
+  .gate .riddle { font-size:17px; line-height:1.75; color:var(--ink); margin:0 0 34px; }
+  .gate form { margin:0; }
+  .gate #gate-in { width:100%; border:0; border-bottom:1.5px solid var(--line); border-radius:0; background:none; padding:9px 4px; font:inherit; font-size:21px; text-align:center; letter-spacing:.2em; text-transform:lowercase; color:var(--ink); transition:border-color .3s; }
+  .gate #gate-in::placeholder { color:var(--faint); letter-spacing:.2em; }
+  .gate #gate-in:focus { outline:none; border-bottom-color:var(--ink); }
+  .gate.ok #gate-in { border-bottom-color:#1f8a5b; color:#1f8a5b; }
+  .gate .gate-err { color:var(--muted); font-size:12.5px; margin:18px 0 0; min-height:1em; }
+  .sheet.shake { animation:shake .4s; }
+  @keyframes shake { 0%,100%{transform:translateX(0)} 20%,60%{transform:translateX(-7px)} 40%,80%{transform:translateX(7px)} }
   .sheet h3 { font-size:30px; font-weight:600; letter-spacing:-0.03em; line-height:1.08; margin:0; }
   .sheet p.s { color:var(--muted); font-size:15px; line-height:1.45; margin:10px 0 24px; }
   .sheet input[type=email] { width:100%; font:inherit; font-size:16px; padding:14px 18px; border-radius:999px; border:0; background:#fff; box-shadow:0 0 0 1px var(--line) inset; outline:none; }
@@ -366,6 +377,15 @@ setTimeout(function(){if(!r.classList.contains("intro-run")){r.classList.remove(
     </div>
   </form>
 </div>
+<div class="ov gate" id="gate" onclick="if(event.target===this)gateClose()">
+  <div class="sheet">
+    <p class="riddle">I ride along with every word you say, never leave your side, and never reach the cloud. The loudest room can't make me shout.</p>
+    <form onsubmit="return gateTry(event)">
+      <input id="gate-in" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="code word">
+    </form>
+    <p class="gate-err" id="gate-err">press enter</p>
+  </div>
+</div>
 <script>
 const BETA_ENDPOINT = "https://formspree.io/f/xnpvonkp";
 function openBeta(e, os) {
@@ -376,6 +396,34 @@ function openBeta(e, os) {
   document.getElementById("beta").classList.add("on"); setTimeout(() => document.querySelector("#beta input[type=email]").focus(), 50); }
 function dl(os) {  // the link downloads the file; this shows how to install it
   const o = document.getElementById("inst"); o.dataset.os = os; setTimeout(() => o.classList.add("on"), 400); }
+/* ---- the download riddle: a code word guards the download (a soft, fun gate, not real security) ---- */
+const GATE_HASHES = [631464347];   // = hash("whisper"). To change the word: node -e '…ghash…' then paste the number.
+const ghash = s => [...s.toLowerCase().replace(/\s+/g, "")].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+const gateUnlocked = () => !!localStorage.getItem("sh_gate");
+let GATE_PEND = null, GATE_TRIES = 0;
+document.addEventListener("click", e => {   // catch every real file download and ask the riddle first
+  const a = e.target.closest && e.target.closest('a[href$=".dmg"], a[href$=".exe"]');
+  if (!a || gateUnlocked()) return;
+  e.preventDefault(); e.stopPropagation();
+  GATE_PEND = { href: a.href, os: /\.dmg$/i.test(a.href) ? "mac" : "win" };
+  document.getElementById("gate").classList.add("on");
+  setTimeout(() => { const i = document.getElementById("gate-in"); if (i) i.focus(); }, 60);
+}, true);
+function gateTry(e) {
+  if (e) e.preventDefault();
+  const i = document.getElementById("gate-in"), err = document.getElementById("gate-err"), sheet = document.querySelector("#gate .sheet"), g = document.getElementById("gate");
+  if (GATE_HASHES.includes(ghash(i.value || ""))) {
+    localStorage.setItem("sh_gate", "1"); err.style.display = "none"; g.classList.add("ok");
+    setTimeout(() => { g.classList.remove("on", "ok"); if (GATE_PEND) { location.href = GATE_PEND.href; dl(GATE_PEND.os); } }, 950);
+    return false;
+  }
+  GATE_TRIES++;
+  err.textContent = GATE_TRIES >= 2 ? "Hint: it's how ScndHand listens, and it never leaves your machine." : "Not the word. Try again.";
+  err.style.display = "block"; sheet.classList.remove("shake"); void sheet.offsetWidth; sheet.classList.add("shake");
+  return false;
+}
+function gateClose() { document.getElementById("gate").classList.remove("on"); }
+document.addEventListener("keydown", e => { if (e.key === "Escape") gateClose(); });
 function navDownload(e) {  // the top button: this computer's download, or the email form on a phone
   const os = document.documentElement.dataset.os, b = document.querySelector(os === "mac" ? ".ctas .os-mac" : os === "win" ? ".ctas .os-win" : "");
   if (b) { e.preventDefault(); b.click(); } else openBeta(e, "");
