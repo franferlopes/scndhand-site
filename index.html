@@ -77,6 +77,10 @@
   .names { font-size:clamp(36px,6vw,72px); font-weight:600; letter-spacing:-0.045em; line-height:1.08; }
   .names span { color:var(--faint); }
   .names span.on { color:var(--ink); }
+  section.pw { padding:40px 32px 40px; text-align:center; }
+  .pw-row { font-size:clamp(30px,4.5vw,52px); font-weight:600; letter-spacing:-0.045em; line-height:1.1; display:inline-flex; gap:10px 26px; flex-wrap:wrap; justify-content:center; align-items:baseline; }
+  .pw-row .sep { color:var(--faint); }
+  .pw .soon { max-width:520px; margin:18px auto 0; }
 
   /* privacy */
   section.p { padding:120px 32px; display:grid; grid-template-columns:repeat(3,1fr); gap:24px; }
@@ -317,6 +321,12 @@ setTimeout(function(){if(!r.classList.contains("intro-run")){r.classList.remove(
   <div class="names"><span class="on">Google Meet</span><br><span>Microsoft Teams</span><br><span>Zoom</span><br><span>WhatsApp</span><br><span>Slack huddles</span></div>
 </section>
 
+<section class="pw">
+  <p class="label">Powered by</p>
+  <div class="pw-row"><span>Notion</span><span class="sep">·</span><span>Whisper</span></div>
+  <p class="soon">Slack, and more, coming soon.</p>
+</section>
+
 <section class="p" id="privacy">
   <div><h4>No bot in the meeting</h4><p>ScndHand listens through your own computer. You tell people you are taking notes, and that is it.</p></div>
   <div><h4>No account, no password</h4><p>Just your name and email the first time you open it. ScndHand doesn't hold your data: it connects the tools you already use, each with its own sign-in.</p></div>
@@ -450,7 +460,7 @@ async function sendBeta(e) {
   } catch (x) { err.style.display = ""; go.disabled = false; go.textContent = t("Email me the link"); }
 }
 </script>
-<footer><span>© 2026 ScndHand · <a href="/privacy" style="color:inherit">Privacy policy</a></span><span>Always ask before you record a call.</span></footer>
+<footer><span>© 2027 ScndHand · <a href="/privacy" style="color:inherit">Privacy policy</a></span><span>Notion and Whisper are products of their respective owners. ScndHand is not affiliated with or endorsed by them.</span><span>Always ask before you record a call.</span></footer>
 
 <script>
   // cycle the highlighted call app, like a quiet ticker
